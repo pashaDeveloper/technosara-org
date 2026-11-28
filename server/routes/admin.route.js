@@ -1,7 +1,7 @@
 const express = require("express");
 const verify = require("../middleware/verifyAdmin.middleware");
 const authorize = require("../middleware/authorize.middleware");
-const arvanUpload = require("../middleware/arvanUpload.middleware");
+const uploadImage = require("../middleware/upload.middleware");
 const adminController = require("../controllers/admin.controller");
 
 const router = express.Router();
@@ -41,7 +41,7 @@ router.get(
 );
 router.post(
   "/sign-up",
-  arvanUpload("admin").fields(adminUploadFields),
+  uploadImage("admin").fields(adminUploadFields),
   adminController.signUp,
 );
 router.post(
@@ -56,7 +56,7 @@ router.get(
 router.patch(
   ["/me", "/update-information"],
   ...adminAccess,
-  arvanUpload("admin").fields(adminUploadFields),
+  uploadImage("admin").fields(adminUploadFields),
   adminController.updateAdmin,
 );
 router.get(
@@ -79,7 +79,7 @@ router.get(
 router.patch(
   "/account/me",
   ...adminAccess,
-  arvanUpload("admin").fields(adminUploadFields),
+  uploadImage("admin").fields(adminUploadFields),
   adminController.updateAccount,
 );
 router.get(
@@ -99,13 +99,13 @@ router.delete(
 );
 router.post(
   ["/setup/2", "/account/register"],
-  arvanUpload("admin").fields(adminUploadFields),
+  uploadImage("admin").fields(adminUploadFields),
   adminController.signUp,
 );
 router.post(
   "/users",
   ...ownerAccess,
-  arvanUpload("admin").fields(adminUploadFields),
+  uploadImage("admin").fields(adminUploadFields),
   adminController.signUp,
 );
 router.delete(

@@ -1,7 +1,7 @@
 const express = require("express");
 const verify = require("../middleware/verifyAdmin.middleware");
 const authorize = require("../middleware/authorize.middleware");
-const arvanUpload = require("../middleware/arvanUpload.middleware");
+const uploadImage = require("../middleware/upload.middleware");
 const gameModeController = require("../controllers/gameMode.controller");
 
 const router = express.Router();
@@ -21,7 +21,7 @@ router.post(
   "/",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("game-modes").fields(gameModeUploadFields),
+  uploadImage("game-modes").fields(gameModeUploadFields),
   gameModeController.createGameMode,
 );
 router.patch(
@@ -34,7 +34,7 @@ router.patch(
   "/:id",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("game-modes").fields(gameModeUploadFields),
+  uploadImage("game-modes").fields(gameModeUploadFields),
   gameModeController.updateGameMode,
 );
 router.delete(

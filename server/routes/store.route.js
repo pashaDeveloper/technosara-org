@@ -1,7 +1,7 @@
 const express = require("express");
 const verify = require("../middleware/verifyAdmin.middleware");
 const authorize = require("../middleware/authorize.middleware");
-const arvanUpload = require("../middleware/arvanUpload.middleware");
+const uploadImage = require("../middleware/upload.middleware");
 const storeController = require("../controllers/store.controller");
 
 const router = express.Router();
@@ -22,7 +22,7 @@ router.post(
   "/",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("store").fields(storeUploadFields),
+  uploadImage("store").fields(storeUploadFields),
   storeController.createStore,
 );
 router.patch(
@@ -35,7 +35,7 @@ router.patch(
   "/:id",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("store").fields(storeUploadFields),
+  uploadImage("store").fields(storeUploadFields),
   storeController.updateStore,
 );
 router.delete(

@@ -1,7 +1,7 @@
 const express = require("express");
 const verify = require("../middleware/verifyAdmin.middleware");
 const authorize = require("../middleware/authorize.middleware");
-const arvanUpload = require("../middleware/arvanUpload.middleware");
+const uploadImage = require("../middleware/upload.middleware");
 const personController = require("../controllers/person.controller");
 
 const router = express.Router();
@@ -29,14 +29,14 @@ router.post(
   "/",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("person").fields(personUploadFields),
+  uploadImage("person").fields(personUploadFields),
   personController.createPerson,
 );
 router.patch(
   "/:id",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("person").fields(personUploadFields),
+  uploadImage("person").fields(personUploadFields),
   personController.updatePerson,
 );
 router.delete(

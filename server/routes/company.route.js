@@ -1,7 +1,7 @@
 const express = require("express");
 const verify = require("../middleware/verifyAdmin.middleware");
 const authorize = require("../middleware/authorize.middleware");
-const arvanUpload = require("../middleware/arvanUpload.middleware");
+const uploadImage = require("../middleware/upload.middleware");
 const companyController = require("../controllers/company.controller");
 
 const router = express.Router();
@@ -25,14 +25,14 @@ router.post(
   "/",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("company").fields(companyUploadFields),
+  uploadImage("company").fields(companyUploadFields),
   companyController.createCompany,
 );
 router.patch(
   "/:id",
   verify,
   authorize("superAdmin", "admin"),
-  arvanUpload("company").fields(companyUploadFields),
+  uploadImage("company").fields(companyUploadFields),
   companyController.updateCompany,
 );
 router.delete(
