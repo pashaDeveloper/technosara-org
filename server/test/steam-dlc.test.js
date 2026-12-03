@@ -108,6 +108,7 @@ test('imports full data and a store product once, then preserves manual edits on
   savedContent.import_errors = ['image', 'translation:title'];
   const buffer = await require('sharp')({ create: { width: 8, height: 8, channels: 3, background: 'white' } }).png().toBuffer();
   const storage = require('../utils/imageUpload');
+  t.mock.method(storage, 'gameMediaProvider', () => 'arvan');
   t.mock.method(storage, 'createClients', () => ({}));
   t.mock.method(storage, 'uploadPair', async () => ({ arvan: { image: { url: newCover }, preview: { url: 'https://example.com/preview.webp' } } }));
   const cleanup = t.mock.method(storage, 'removeReplacedCopies', async () => {});

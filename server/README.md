@@ -78,7 +78,7 @@ Create/update routes for admin, company, genre, person and platform accept multi
 | Person | photo | person |
 | Platform | logo | platform |
 
-New catalog and game media uploads use Arvan Object Storage. A super admin can set the S3 endpoint, bucket, public file URL, region and keys in the API Tokens panel. The settings take effect on the current server after saving. Cloudinary credentials are only needed for cleanup of existing Cloudinary objects.
+New catalog and game media uploads default to Cloudinary. Configure `CLOUD_NAME`, `API_KEY`, and `API_SECRET` in the server environment. Set `IMAGE_UPLOAD_PROVIDER=cloudinary` to override an existing Arvan or dual-provider setting.
 
 Each field accepts one PNG, JPEG or WebP image up to 5 MB. The middleware saves WebP images and 64px previews. Existing JSON data-image inputs are also accepted. Multipart array/object fields must be JSON strings.
 

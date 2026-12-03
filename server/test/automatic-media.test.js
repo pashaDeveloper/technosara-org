@@ -10,6 +10,7 @@ async function fixtures(t) {
   const buffer = await sharp({ create: { width: 100, height: 100, channels: 3, background: '#b3478d' } }).png().toBuffer();
   const files = new Map(), calls = [];
   t.mock.method(settings, 'read', async () => ({ ...settings.defaults, previewSize: 32 }));
+  t.mock.method(storage, 'gameMediaProvider', () => 'arvan');
   t.mock.method(remote, 'download', async () => ({ buffer }));
   t.mock.method(translation, 'translatePersian', async text => ({ translation: `ترجمه فارسی ${text}` }));
   t.mock.method(storage, 'createClients', () => ({ arvan: {

@@ -1,6 +1,8 @@
 const { S3Client, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const cloudinary = require('cloudinary').v2;
 const { randomBytes } = require('crypto');
+const configuredProvider = () => process.env.IMAGE_UPLOAD_PROVIDER || 'cloudinary';
+const gameMediaProvider = (provider = configuredProvider()) => provider === 'cloudinary' ? 'cloudinary' : 'arvan';
 const missingArvanBucket = 'باکت آروان پیدا نشد. نام باکت و آدرس S3 را در پنل توکن‌های API بررسی کنید.';
 const isMissingBucket = error => error?.name === 'NoSuchBucket' || error?.Code === 'NoSuchBucket';
 
@@ -28,9 +30,10 @@ function providers(selection) {
       remove: key => s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
     },
     cloudinary: {
-      put: (key, body) => new Promise((resolve, reject) => {
-        const publicId = key.replace(/\.webp$/, '');
-        const stream = cloudinary.uploader.upload_stream({ public_id: publicId, asset_folder: publicId.slice(0, publicId.lastIndexOf('/')), resource_type: 'image', overwrite: false, timeout: 60000 }, (error, result) => {
+      put: (key, body, contentType = 'image/webp') => new Promise((resolve, reject) => {
+        const publicId = key.replace(/\.(?:webp|mp4)$/, '');
+        const resourceType = contentType.startsWith('video/') ? 'video' : 'image';
+        const stream = cloudinary.uploader.upload_stream({ public_id: publicId, asset_folder: publicId.slice(0, publicId.lastIndexOf('/')), resource_type: resourceType, overwrite: false, timeout: 60000 }, (error, result) => {
           if (error) return reject(error);
           resolve({ key: result.public_id, url: result.secure_url });
         });
@@ -38,7 +41,8 @@ function providers(selection) {
         stream.end(body);
       }),
       async remove(key) {
-        const result = await cloudinary.uploader.destroy(key.replace(/\.webp$/, ''), { resource_type: 'image', invalidate: true });
+        const resourceType = key.endsWith('.mp4') ? 'video' : 'image';
+        const result = await cloudinary.uploader.destroy(key.replace(/\.(?:webp|mp4)$/, ''), { resource_type: resourceType, invalidate: true });
         if (!['ok', 'not found'].includes(result?.result)) throw new Error('Cloudinary image deletion failed');
         return result;
       },
@@ -173,7 +177,7 @@ module.exports = function imageUpload(folder, provider) {
           req.uploadedFiles[field.name] ||= [];
           for (const [index, file] of files.entries()) {
             if (folder === 'games' && ['video', 'trailer', 'gameplay', 'micro_trailer'].includes(field.name)) {
-              const uploaded = await module.exports.uploadVideo(file, gameTitle, field.name, settings, track);
+              const uploaded = await module.exports.uploadVideo(file, gameTitle, field.name, settings, track, provider);
               req.uploadedFiles[field.name][index] = uploaded;
               req.body[field.name] = uploaded.url;
               continue;
@@ -234,10 +238,13 @@ module.exports = function imageUpload(folder, provider) {
 };
 
 module.exports.createClients = providers;
+module.exports.configuredProvider = configuredProvider;
+module.exports.gameMediaProvider = gameMediaProvider;
 module.exports.uploadPair = uploadPair;
-module.exports.uploadVideo = async function (file, title, kind, settings, track) {
+module.exports.uploadVideo = async function (file, title, kind, settings, track, provider) {
   if (!['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'].includes(file.mimetype)) throw badRequest('فرمت ویدئو معتبر نیست.');
-  const { arvan } = module.exports.createClients('arvan');
+  const destination = gameMediaProvider(provider);
+  const client = module.exports.createClients(destination)[destination];
   const slug = String(title).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);
   if (!slug) throw badRequest('نام بازی معتبر نیست.');
   const videoName = kind === 'gameplay' ? 'game-play' : kind;
@@ -246,18 +253,18 @@ module.exports.uploadVideo = async function (file, title, kind, settings, track)
   const { video, preview } = await require('./prepareUploadVideo')(file.buffer, settings);
   const videoKey = `${key}.mp4`;
   const previewKey = `${key}-preview.webp`;
-  track(() => arvan.remove(videoKey));
-  track(() => arvan.remove(previewKey));
+  track(() => client.remove(videoKey));
+  track(() => client.remove(previewKey));
   const results = await Promise.allSettled([
-    arvan.put(videoKey, video, 'video/mp4'),
-    arvan.put(previewKey, preview),
+    client.put(videoKey, video, 'video/mp4'),
+    client.put(previewKey, preview),
   ]);
   if (results.some(result => result.status === 'rejected')) {
     const missing = results.some(result => result.status === 'rejected' && isMissingBucket(result.reason));
-    throw Object.assign(new Error(missing ? missingArvanBucket : 'آپلود ویدئو روی فضای ابری آروان ناموفق بود.'), { status: 502 });
+    throw Object.assign(new Error(destination === 'arvan' && missing ? missingArvanBucket : 'آپلود ویدئو ناموفق بود.'), { status: 502 });
   }
   const [full, poster] = results.map(result => result.value);
-  return { url: full.url, key: full.key, public_id: full.key, storage: 'arvan', resource_type: 'video',
+  return { url: full.url, key: full.key, public_id: full.key, storage: destination, resource_type: 'video',
     bytes: video.length, original_bytes: file.buffer.length,
     blur: { url: poster.url, public_id: poster.key, width: settings.previewSize, height: settings.previewSize, amount: settings.blur } };
 };

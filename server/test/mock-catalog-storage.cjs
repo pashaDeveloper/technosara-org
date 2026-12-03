@@ -5,4 +5,5 @@ const clients = Object.fromEntries(['arvan', 'cloudinary'].map(provider => [prov
   async remove(key) { files.delete(`${provider}/${key}`); },
 }]));
 storage.createClients = () => clients;
+storage.configuredProvider = () => 'both';
 module.exports = { files };

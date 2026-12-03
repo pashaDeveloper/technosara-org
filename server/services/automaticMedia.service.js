@@ -13,12 +13,14 @@ async function saveImage(doc, game, kind, title, field, sourceField, role = '', 
   const name = slug(title);
   const folder = `game/${slug(game.title || game.name)}/${kind}/${name}`;
   const filename = role ? `${role}-${name}` : name;
-  const copies = await storage.uploadPair(folder, full, preview, storage.createClients('arvan'), 'arvan', undefined, filename);
+  const provider = storage.gameMediaProvider();
+  const copies = await storage.uploadPair(folder, full, preview, storage.createClients(provider), provider, undefined, filename);
+  const saved = copies[provider];
   const previous = { [field]: doc[field], [sourceField]: doc[sourceField], preview_url: doc.preview_url, image_storage: doc.image_storage };
   if (refreshSource) previous.import_errors = doc.import_errors;
   try {
-    if (refreshSource) await remote.download(copies.arvan.image.url);
-    doc[sourceField] = url; doc[field] = copies.arvan.image.url; doc.preview_url = copies.arvan.preview.url; doc.image_storage = copies;
+    if (refreshSource) await remote.download(saved.image.url);
+    doc[sourceField] = url; doc[field] = saved.image.url; doc.preview_url = saved.preview.url; doc.image_storage = copies;
     if (refreshSource) doc.import_errors = (doc.import_errors || []).filter(error => error !== 'image');
     await doc.save();
   }

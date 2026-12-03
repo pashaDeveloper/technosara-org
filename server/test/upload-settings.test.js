@@ -94,8 +94,8 @@ test('video upload compresses the stored asset, generates a preview, and registe
   const uploads = new Map();
   const removed = [];
   t.mock.method(storage, 'createClients', provider => {
-    assert.equal(provider, 'arvan');
-    return { arvan: {
+    assert.equal(provider, 'cloudinary');
+    return { cloudinary: {
       async put(key, body, type = 'image/webp') {
         uploads.set(key, { body, type });
         return { key, url: 'https://example.com/' + key };
@@ -104,9 +104,9 @@ test('video upload compresses the stored asset, generates a preview, and registe
     } };
   });
   const cleanup = [];
-  const file = await storage.uploadVideo({ mimetype: 'video/webm', buffer: input }, 'My Game', 'trailer', settings.defaults, job => cleanup.push(job));
+  const file = await storage.uploadVideo({ mimetype: 'video/webm', buffer: input }, 'My Game', 'trailer', settings.defaults, job => cleanup.push(job), 'cloudinary');
   assert.match(file.key, /^game\/my-game\/my-game-trailer-[\w-]+\.mp4$/);
-  assert.equal(file.storage, 'arvan');
+  assert.equal(file.storage, 'cloudinary');
   assert.equal(uploads.get(file.key).type, 'video/mp4');
   assert.equal(uploads.get(file.key).body.toString('ascii', 4, 8), 'ftyp');
   const preview = await sharp(uploads.get(file.blur.public_id).body).metadata();

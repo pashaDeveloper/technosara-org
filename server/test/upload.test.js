@@ -33,6 +33,7 @@ function fakeStorage(t) {
     },
   }]));
   t.mock.method(storage, "createClients", () => clients);
+  t.mock.method(storage, "configuredProvider", () => "both");
   return { files, state };
 }
 async function png() { return sharp({ create: { width: 400, height: 200, channels: 3, background: "#4488cc" } }).png().toBuffer(); }
