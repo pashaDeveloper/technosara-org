@@ -4,6 +4,7 @@ const authorize = require("../middleware/authorize.middleware");
 const gameController = require("../controllers/game.controller");
 
 const router = express.Router();
+router.use('/missions/source', require('./gameMissions.route'));
 router.get('/:id/resources', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   try { res.json({ data: await require('../services/savedGameResources.service').read(req.params.id) }); }
   catch (error) { next(error); }

@@ -1,3 +1,4 @@
+import GameMissions from './GameMissions';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
@@ -527,8 +528,13 @@ export default function GameForm({ record, isLoading, onSubmit }) {
       <GamebrainSimilar key={watch('id')} gamebrainId={watch('id')} value={field.value} onChange={field.onChange} disabled={busy || persistence.recovering} />
     )} />
     <GameCapabilities officialStores={resourceStores} offers={resourceOffers} autoFetch={autoFetch && !persistence.recovering} control={control} getValues={getValues} setValue={setValue} watch={watch} providerGame={lookup.game} storedGame={storedGame} modes={modes} platforms={platforms} disabled={busy} onBusyChange={setCapabilityLoading} />
-    <GameDlcImport onPreviewChange={setPreviewDlc} autoFetch={autoFetch && !persistence.recovering && (!storedResources.dlc?.length || !storedResources.dlc.some(item => item.provider === 'playstation') || (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedResources.dlc.some(item => item.provider === 'xbox')))} storedItems={storedResources.dlc || []} ref={dlcImport} key={savedId || 'new'} gameId={savedId} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
+    <GameDlcImport onPreviewChange={setPreviewDlc} autoFetch={autoFetch && !persistence.recovering && (!storedResources.dlc?.length || !storedResources.dlc.some(item => item.provider === 'playstation') || (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedResources.dlc.some(item => item.provider === 'xbox')))} storedItems={storedResources.dlc || []} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
     <GameTrophies onPreviewChange={setPreviewTrophies} autoFetch={autoFetch && !persistence.recovering && (!storedResources.trophies?.length || resourceSourceSelected)} storedLists={storedResources.trophies || []} ref={trophies} gameId={savedId} title={watch('title')} apiStores={apiStores} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setTrophyBusy} disabled={busy} />
+    <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={watch('title')} value={watch('missions')} disabled={busy || persistence.recovering}
+      onImport={missions => {
+        setValue('missionSource', { provider: 'mediawiki', listPage: 'Missions_in_Redemption_2' }, { shouldDirty: true });
+        setValue('missions', missions, { shouldDirty: true });
+      }} />
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
       <fieldset disabled={busy || dlcBusy}><SendButton isLoading={isLoading || dlcBusy} /></fieldset>
       <Link to={'/games' + listQuery} className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"><FiX aria-hidden="true" className="size-6 shrink-0" />انصراف</Link>

@@ -65,6 +65,37 @@ test('Xbox follows continuation tokens and rejects silently truncated or failed 
   await assert.rejects(service.xboxList(source, fixture({ xboxPages: { '': { channels: { [key]: { products: [], totalItems: 10 } } } } }).fetcher), { status: 502 });
   await assert.rejects(service.xboxList(source, fixture({ xboxPages: { '': { channels: { [key]: { title: 'Failed to Get Channel', products: [], totalItems: 0 } } } } }).fetcher), { status: 502 });
 });
+test('Xbox discovers and previews DLC through the sole playable game in a selected bundle', async () => {
+  const bundleId = '9N2ZDN7NWQKV', gameId = 'BPSWGQBW7R3G';
+  const selected = { console_api_stores: [{ url: `https://www.xbox.com/en-us/games/store/p/${bundleId}` }] };
+  let retries = 0;
+  const fetcher = async (value, options) => {
+    const url = new URL(value);
+    if (url.hostname === 'emerald.xboxservices.com') {
+      const { ChannelId } = JSON.parse(options.body);
+      const failed = ChannelId === `ProductAddOns_${bundleId}`;
+      assert.equal(ChannelId, `ProductAddOns_${failed ? bundleId : gameId}`);
+      return Response.json({ channels: { [ChannelId]: failed
+        ? { title: 'Failed to Get Channel', products: [], totalItems: 0 }
+        : { products: [{ productId: childId }], totalItems: 1 } } });
+    }
+    const productId = url.searchParams.get('bigIds');
+    if (!productId) return Response.json({ Product: xboxProduct });
+    if (productId === bundleId && retries++ === 0) throw new TypeError('fetch failed');
+    const product = { ProductId: productId };
+    if (productId === bundleId) product.DisplaySkuAvailabilities = [{ Sku: { Properties: {
+      BundledSkus: [{ BigId: gameId }, { BigId: childId }],
+    } } }];
+    if (productId === gameId) product.AlternateIds = [{ IdType: 'XboxTitleId', Value: '591405932' }];
+    return Response.json({ Products: [product] });
+  };
+  const result = await service.discoverDraft(selected, fetcher);
+  assert.equal(result.list_complete, true);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].parent_app_id, bundleId);
+  const preview = await service.previewOne({ ...selected, ...result.items[0] }, fetcher);
+  assert.equal(preview.content.title, 'Starter Pack');
+});
 test('Sony fetches subsequent pages and rejects repeated pages or unrelated concepts', async () => {
   const source = service.sourceLink(input.official_stores[1].url);
   const first = Array.from({ length: 48 }, (_, i) => ({ ...sonyRow, id: 'UP1004-PPSA03420_00-CONTENT' + i }));

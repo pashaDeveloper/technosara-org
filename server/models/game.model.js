@@ -369,6 +369,22 @@ const schema = new mongoose.Schema({
     }],
     default: undefined
   },
+  missionSource: {
+    provider: String,
+    listPage: String,
+  },
+  missions: {
+    type: [{
+      _id: false,
+      title: String,
+      description: String,
+      chapter: String,
+      order: Number,
+      sourcePage: String,
+      imageUrl: String,
+    }],
+    default: undefined,
+  },
   similar_ids: {
     type: [{
       type: Number,

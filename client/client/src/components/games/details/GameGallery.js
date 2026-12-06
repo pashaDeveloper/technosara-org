@@ -19,14 +19,42 @@ const sampleNews = [
   "مسیرهای تازه‌ای به بخش مسابقه اضافه می‌شوند",
 ];
 
+function galleryVideo(value) {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol)) return null;
+    const host = url.hostname.replace(/^www\./, '');
+    const youtubeId = host === 'youtu.be' ? url.pathname.slice(1) : host === 'youtube.com'
+      ? url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] : '';
+    if (youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) {
+      return { src: 'https://i.ytimg.com/vi/' + youtubeId + '/hqdefault.jpg',
+        embed: 'https://www.youtube-nocookie.com/embed/' + youtubeId + '?autoplay=1', videoUrl: url.href };
+    }
+    return { videoUrl: url.href, direct: /\.(mp4|webm|ogg|ogv)$/i.test(url.pathname) };
+  } catch {
+    return null;
+  }
+}
+
 export default function GameGallery({ game }) {
-  const shots = asArray(game.screenshots).map((shot) => gameImage(shot)).filter(({ src }) => src);
+  const images = asArray(game.screenshots).map(shot => gameImage(shot)).filter(({ src }) => src);
+  const videos = [...new Set([game.trailer, game.gameplay, ...asArray(game.trailers), ...asArray(game.gameplay_videos), ...asArray(game.videos)]
+    .map(item => typeof item === 'string' ? item : item?.url || item?.secure_url).filter(Boolean))]
+    .map(galleryVideo).filter(Boolean);
+  const shots = [];
+  for (let position = 0; position < Math.max(images.length, videos.length); position++) {
+    if (images[position]) shots.push(images[position]);
+    if (videos[position]) shots.push({
+      src: game.video_source_keys?.find(source => source.url === videos[position].videoUrl)?.thumbnail || images[position]?.src,
+      ...videos[position],
+    });
+  }
   const [selected, setSelected] = useState(0);
   const [opened, setOpened] = useState(false);
   const dialog = useRef(null);
   const trigger = useRef(null);
   const index = Math.min(selected, shots.length - 1);
-  const alt = (position) => `تصویر ${formatNumber.format(position + 1)} از ${game.title}`;
+  const alt = (position) => shots[position]?.videoUrl ? 'پخش ویدیوی بازی' : `تصویر ${formatNumber.format(position + 1)} از ${game.title}`;
 
   useEffect(() => {
     if (opened && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -70,7 +98,11 @@ export default function GameGallery({ game }) {
           if (event.key === "ArrowRight") move(-1);
         }}>
         {opened && <div>
-          <ProgressiveGameImage className="edge-dialog-image" {...shots[index]} alt={alt(index)} />
+          {shots[index].embed ? <iframe className="aspect-video w-[min(85vw,960px)]" src={shots[index].embed}
+            title={alt(index)} allow="autoplay; fullscreen" allowFullScreen />
+          : shots[index].direct ? <video key={shots[index].videoUrl} className="edge-dialog-image" src={shots[index].videoUrl} controls autoPlay playsInline />
+          : shots[index].videoUrl ? <a href={shots[index].videoUrl} target="_blank" rel="noreferrer" className="block p-8 text-white">پخش ویدیو در منبع</a>
+          : <ProgressiveGameImage className="edge-dialog-image" {...shots[index]} alt={alt(index)} />}
           <button type="button" className="game-gallery-close" aria-label="بستن تصویر" onClick={() => dialog.current.close()}><FiX /></button>
           {shots.length > 1 && <>
             <button type="button" className="game-gallery-next" aria-label="تصویر بعدی" onClick={() => move(1)}><FiChevronLeft /></button>

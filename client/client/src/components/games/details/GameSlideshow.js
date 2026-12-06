@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiChevronLeft, FiChevronRight, FiPlay } from "react-icons/fi";
 import ProgressiveGameImage from "./ProgressiveGameImage";
 
 function centerSlide(track, slide, behavior = "instant") {
@@ -115,7 +115,10 @@ export default function GameSlideshow({ shots, alt, onOpen, paused }) {
                   slide.focus({ preventScroll: true });
                   centerSlide(trackRef.current, slide);
                 }}>
-                <ProgressiveGameImage {...shots[index]} alt="" loading={position >= -1 && position <= 1 ? "eager" : "lazy"} />
+                {shots[index].src && <ProgressiveGameImage {...shots[index]} alt="" loading={position >= -1 && position <= 1 ? "eager" : "lazy"} />}
+                {shots[index].videoUrl && <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                  <span className="grid size-14 place-items-center rounded-full bg-black/70 text-white"><FiPlay className="size-6" /></span>
+                </span>}
               </button>
             );
           })}

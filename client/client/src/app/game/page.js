@@ -134,6 +134,19 @@ export default function GameDetail() {
               <GameGallery game={game} />
               <section className="edge-main edge-game-introduction">
                 <GameDescription game={game}>
+                  {game.missions?.length > 0 && <section className="my-6" aria-label="مراحل داستانی">
+                    <h2 className="mb-3 text-base font-semibold">مراحل داستانی</h2>
+                    <ol className="ms-3 border-s-2 border-pink-300">
+                      {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="relative pb-6 ps-6 last:pb-0">
+                        <span aria-hidden="true" className="absolute -start-[11px] top-1 size-5 rounded-full bg-pink-500" />
+                        <p className="text-sm opacity-75">{mission.chapter} ? {mission.order}</p>
+                        <h3 className="font-semibold">{mission.title}</h3>
+                        {mission.description && <p className="mt-1 text-sm leading-6">{mission.description}</p>}
+                        {typeof mission.imageUrl === 'string' && mission.imageUrl.startsWith('https://static.wikia.nocookie.net/') &&
+                          <img src={mission.imageUrl} alt={mission.title} loading="lazy" className="mt-2 max-h-40 max-w-full rounded-lg object-cover" />}
+                      </li>)}
+                    </ol>
+                  </section>}
                   <div className="edge-game-feedback">
                     <GameRatings rating={game.rating} />
                     <GameComments reviews={game.reviews} />

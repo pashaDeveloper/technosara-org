@@ -1,3 +1,4 @@
+const { playableProducts } = require('./xboxCatalog.service');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const Game = require('../models/game.model');
@@ -115,12 +116,16 @@ async function sonyList(source, fetcher) {
   throw fail('فهرست سونی از سقف دریافت عبور کرد؛ فهرست ناقص ثبت نشد.', 502);
 }
 function xboxHeaders() { return { 'Content-Type': 'application/json', 'X-MS-API-Version': '1.1', 'MS-CV': crypto.randomBytes(12).toString('base64') + '.0' }; }
-async function xboxList(source, fetcher) {
+async function xboxChannel(source, fetcher) {
   const key = `ProductAddOns_${source.id}`, rows = new Map(), seenTokens = new Set(); let token;
   for (let page = 0; page < 500; page++) {
-    const data = await request('https://emerald.xboxservices.com/xboxcomfd/browse?locale=en-US', { method: 'POST', headers: xboxHeaders(), body: JSON.stringify({ ChannelId: key, ChannelKeyToBeUsedInResponse: key, ReturnFilters: false, Filters: '', ...(token ? { EncodedCT: token } : {}) }) }, fetcher);
+    const readPage = () => request('https://emerald.xboxservices.com/xboxcomfd/browse?locale=en-US', { method: 'POST', headers: xboxHeaders(), body: JSON.stringify({ ChannelId: key, ChannelKeyToBeUsedInResponse: key, ReturnFilters: false, Filters: '', ...(token ? { EncodedCT: token } : {}) }) }, fetcher);
+    const data = await readPage().catch(error => {
+      if (error.status !== 502 || fetcher !== fetch) throw error;
+      return readPage();
+    });
     const channel = data.channels?.[key];
-    if (!channel || !Array.isArray(channel.products) || /failed/i.test(channel.title || '')) throw fail(`فهرست افزونه‌های نسخهٔ Xbox ${source.id} در دسترس نیست.`, 502);
+    if (!channel || !Array.isArray(channel.products) || /failed/i.test(channel.title || '')) throw Object.assign(fail(`فهرست افزونه‌های نسخهٔ Xbox ${source.id} در دسترس نیست.`, 502), { code: page === 0 && channel && /failed/i.test(channel.title || '') ? 'XBOX_CHANNEL_UNAVAILABLE' : undefined });
     const summaries = new Map((data.productSummaries || []).map(row => [row.productId, row]));
     for (const item of channel.products) {
       if (!/^[A-Z0-9]{12}$/.test(item.productId || '')) throw fail('شناسهٔ افزونه در پاسخ Xbox معتبر نیست.', 502);
@@ -135,6 +140,18 @@ async function xboxList(source, fetcher) {
     seenTokens.add(token);
   }
   throw fail('فهرست Xbox از سقف دریافت عبور کرد.', 502);
+}
+async function xboxList(source, fetcher = fetch) {
+  try {
+    return await xboxChannel(source, fetcher);
+  } catch (error) {
+    if (error.code !== 'XBOX_CHANNEL_UNAVAILABLE') throw error;
+    const games = await playableProducts(source.id, fetcher);
+    const ids = [...new Set(games.map(game => game.product_id))];
+    if (ids.length !== 1 || ids[0] === source.id) throw error;
+    const list = await xboxChannel({ ...source, id: ids[0] }, fetcher);
+    return { ...list, parent: source.id };
+  }
 }
 async function listFor(source, fetcher = fetch) {
   const action = () => source.provider === 'xbox' ? xboxList(source, fetcher) : sonyList(source, fetcher);

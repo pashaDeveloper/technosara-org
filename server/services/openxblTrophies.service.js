@@ -1,4 +1,5 @@
 const { importCollection } = require('./platpricesTrophies.service');
+const { playableProducts } = require('./xboxCatalog.service');
 const { inputLinks } = require('./consoleDlc.service');
 const Game = require('../models/game.model');
 const mongoose = require('mongoose');
@@ -39,28 +40,12 @@ async function resolveProducts(input, fetcher) {
   const links = inputLinks(input).filter(row => row.provider === 'xbox');
   if (!links.length) throw fail('ابتدا لینک رسمی نسخهٔ Xbox بازی را ثبت کنید.');
   const mappings = [];
-  const queue = links.map(link => ({ ...link, root: link.id, depth: 0 }));
-  const visited = new Set();
-  for (const link of queue) {
-    if (visited.has(link.root + ":" + link.id)) continue;
-    visited.add(link.root + ":" + link.id);
-    let response, data;
-    try {
-      response = await fetcher(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${link.id}&market=US&languages=en-US&fieldsTemplate=Details`, { redirect: 'error', signal: AbortSignal.timeout(20000) });
-      data = await response.json();
-    } catch { throw fail('دریافت شناسهٔ نسخه از کاتالوگ Xbox ناموفق بود.', 502); }
-    if (!response.ok || !Array.isArray(data.Products)) throw fail('پاسخ کاتالوگ Xbox معتبر نیست.', 502);
-    const product = data.Products.find(row => row.ProductId === link.id);
-    if (!product) throw fail('نسخهٔ Xbox در کاتالوگ پیدا نشد.', 404);
-    const titleIds = [...new Set((product.AlternateIds || []).filter(row => row.IdType === 'XboxTitleId').map(row => id(row.Value)))];
-    // Follow only the single explicitly primary base game, never arbitrary bundle extras.
-    if (!titleIds.length && link.depth < 3) {
-      const primary = [...new Set((product.DisplaySkuAvailabilities || []).flatMap(row => row.Sku?.Properties?.BundledSkus || []).filter(row => row.IsPrimary === true && /^[a-z0-9]{12}$/i.test(row.BigId)).map(row => row.BigId))];
-      if (primary.length === 1) queue.push({ id: primary[0], root: link.root, depth: link.depth + 1 });
+  for (const { id: root } of links) {
+    const games = await playableProducts(root, fetcher);
+    if (new Set(games.map(row => row.title_id)).size > 1) {
+      throw fail('این بستهٔ Xbox چند مجموعه اچیومنت دارد. نسخهٔ اصلی موردنظر را انتخاب کنید.', 409);
     }
-    const generations = product.Properties?.XboxConsoleGenCompatible || [];
-    const devices = generations.flatMap(value => value === 'ConsoleGen8' ? ['XboxOne'] : value === 'ConsoleGen9' ? ['XboxSeries'] : []);
-    for (const title_id of titleIds) mappings.push({ product_id: link.root, title_id, title: { titleId: title_id, name: product.LocalizedProperties?.[0]?.ProductTitle || link.id, devices } });
+    mappings.push(...games.map(row => ({ ...row, product_id: root })));
   }
   if (!mappings.length) throw fail('این لینک شناسهٔ اچیومنت مستقل ندارد؛ لینک نسخهٔ اصلی بازی را وارد کنید.', 409);
   return mappings;
