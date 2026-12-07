@@ -78,12 +78,12 @@ const Platform = require('../models/platform.model');
 exports.getStorefrontFilters = async () => {
   const groups = await Promise.all(Object.entries(storefrontFields).map(async ([key, [field, model]]) => {
     const options = key === 'platform'
-      ? await Platform.find(visiblePlatform).select('name name_fa name_en logo thumbnail').sort({ sort_order: 1, name: 1 }).lean()
+      ? await Platform.find(visiblePlatform).select('name name_fa name_en short_name logo thumbnail').sort({ sort_order: 1, name: 1 }).lean()
       : await require(`../models/${model}.model`).find({ _id: { $in: await Game.distinct(field, published) } })
         .select('name name_fa name_en').sort({ name: 1 }).lean();
     return [key === 'age' ? 'ages' : `${key}s`, options.map(option => ({
       id: option._id, title: option.name_fa || option.name || option.name_en,
-      ...(key === 'platform' && { image: option.logo || option.thumbnail })
+      ...(key === 'platform' && { short_name: option.short_name, image: option.logo || option.thumbnail })
     }))];
   }));
   return Object.fromEntries(groups);

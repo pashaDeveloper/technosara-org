@@ -58,14 +58,14 @@ export default function AmazingDeals() {
   return (
     <section dir="rtl" aria-label="کالای استوک" className="mx-auto w-full max-w-7xl md:px-4">
       <div className="relative">
-      <div className={`${styles.frame} relative flex flex-col overflow-hidden rounded-xl pb-3 md:flex-row md:rounded-2xl md:py-4 md:pr-4`}>
+      <div className={`${styles.frame} relative flex flex-col overflow-hidden pb-3 md:flex-row md:rounded-2xl md:py-4 md:pr-4`}>
         <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-4 text-[var(--ink)] md:w-40 md:flex-col md:justify-center md:px-2 md:py-6">
           <div className="flex items-center gap-2 md:flex-col md:gap-4">
             <TbDiscount2 aria-hidden="true" className="h-8 w-8 md:h-16 md:w-16" />
             <h2 className="text-lg font-black md:text-xl">کالای استوک</h2>
           </div>
           <span className="hidden rounded-lg bg-[var(--bg-2)] px-3 py-1.5 text-xs text-[var(--ink-2)] md:block">پیشنهادهای ویژه</span>
-          <Link href="/products" className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--accent-strong)] md:rounded-lg md:bg-[var(--accent-dim)] md:px-3 md:py-2">
+          <Link href="/products" className={`${styles.viewAll} flex shrink-0 items-center gap-1 text-xs font-medium md:rounded-lg md:bg-[var(--accent-dim)] md:px-3 md:py-2`}>
             مشاهده همه <HiOutlineChevronLeft aria-hidden="true" className="h-4 w-4" />
           </Link>
         </header>

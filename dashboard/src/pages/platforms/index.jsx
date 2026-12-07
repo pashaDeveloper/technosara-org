@@ -105,13 +105,14 @@ export default function PlatformList() {
                   <div className="py-2 flex justify-center items-center gap-x-2 text-right">
                     <CatalogImage
                       draggable={false}
-                      src={category.thumbnail || category.logo}
-                      previewSrc={category.preview}
+                      src={category.logo || category.thumbnail}
+                      previewSrc={category.logo ? category.thumbnail : undefined}
+                      preferFull
                       creator={category.creator}
                       alt={title}
                       height={100}
                       width={100}
-                      className="h-[60px] w-[60px] rounded-full object-cover"
+                      className="h-[60px] w-[60px] rounded-lg object-contain"
                     />
                     <article className="flex-col flex gap-y-2  ">
                       <span className="line-clamp-1 text-base ">

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-export default function CatalogImage({ src, previewSrc, creator, ...props }) {
-  const sources = [...new Set([previewSrc, src, creator?.avatar?.url, "/placeholder.png"].filter(value => typeof value === "string" && value.trim()))];
+export default function CatalogImage({ src, previewSrc, creator, preferFull = false, ...props }) {
+  const images = preferFull ? [src, previewSrc] : [previewSrc, src];
+  const sources = [...new Set([...images, creator?.avatar?.url, "/placeholder.png"].filter(value => typeof value === "string" && value.trim()))];
   return <ImageFallback key={JSON.stringify(sources)} sources={sources} previewSrc={previewSrc} fullSrc={src} {...props} />;
 }
 
@@ -21,7 +22,7 @@ function ImageFallback({ sources, previewSrc, fullSrc, ...props }) {
       <img {...props} src={sources[index]} onError={nextSource} />
     </button>
     {isOpen && createPortal(
-      <ImagePreview src={sources[index] === previewSrc && fullSrc ? fullSrc : sources[index]} alt={props.alt} onError={nextSource} onClose={() => setIsOpen(false)} />,
+      <ImagePreview src={sources[index] === previewSrc && fullSrc && sources.indexOf(fullSrc) > index ? fullSrc : sources[index]} alt={props.alt} onError={nextSource} onClose={() => setIsOpen(false)} />,
       document.body
     )}
   </>;

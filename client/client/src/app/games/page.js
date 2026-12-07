@@ -33,15 +33,13 @@ export default function Games() {
 
   return (
     <Main>
-      <Container className="pt-8 pb-28 md:pb-8">
-        <div dir="rtl" className="mb-8 flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold md:text-3xl">بازی‌ها</h1>
-          {!games.isFetching && total > 0 && <p role="status" className="text-sm text-gray-500">{total.toLocaleString("fa-IR")} بازی</p>}
-        </div>
+      <Container className="pt-3 pb-28 md:pb-8">
+        <h1 className="sr-only">بازی‌ها</h1>
         <section dir="rtl" className="grid grid-cols-12 gap-6 pb-12 md:gap-8">
           <GameFilters options={options.data?.data} filter={filters} capabilities={capabilities} onChange={change} reset={reset} isLoading={options.isLoading} isError={options.isError} refetch={options.refetch} resultCount={total} resultsLoading={games.isFetching} />
           <div aria-busy={games.isFetching} className="col-span-12 min-w-0 md:col-span-8 lg:col-span-9">
-            <PlatformBadges platforms={options.data?.data?.platforms} value={filters.platform || ""} onChange={(value) => change("platform", value)} />
+            <PlatformBadges platforms={options.data?.data?.platforms} value={filters.platform || ""}
+              onChange={value => change("platform", filters.platform === value ? "" : value)} separate showAll={false} />
             {games.isFetching ? (
               <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-3 motion-reduce:[&>*]:animate-none">
                 {Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-square animate-pulse rounded-lg bg-gray-100" />)}

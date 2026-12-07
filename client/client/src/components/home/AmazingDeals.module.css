@@ -1,27 +1,25 @@
-@property --stock-frame-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 40deg;
-}
-
 .frame {
-  border: 2px solid var(--line);
-  background-color: var(--bg);
-  background-image: linear-gradient(var(--stock-frame-angle, 40deg), #cef4e8, var(--bg) 42%, #eedcf7 78%, #cef4e8);
+  --stock-border: #76ccb4;
+  border: 1px solid var(--stock-border);
+  background-color: #eafff9;
+  transition: background-color 100ms, border-color 100ms;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .frame:focus-within {
-    animation: stock-frame-spin 3.5s linear infinite;
+.viewAll {
+  color: var(--stock-border);
+}
+
+.frame:is(:hover, :focus-within) {
+  border-color: #199270;
+  background-color: #dcf8ef;
+}
+
+.frame:hover:active {
+  background-color: rgb(197 241 228 / 70%);
+}
+
+@media (max-width: 767px) {
+  .frame {
+    border-inline: 0;
   }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .frame:hover {
-    animation: stock-frame-spin 3.5s linear infinite;
-  }
-}
-
-@keyframes stock-frame-spin {
-  to { --stock-frame-angle: 400deg; }
 }

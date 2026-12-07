@@ -4,25 +4,36 @@ import HorizontalScroll from "../shared/HorizontalScroll";
 import Image from "next/image";
 import { imageUrl } from "./details/gameDetailMedia";
 
-export default function PlatformBadges({ platforms = [], value = "", onChange, className = "mb-5", showAll = true }) {
-  if (!platforms.length) return null;
+export default function PlatformBadges({ platforms = [], value = "", onChange, className = "mb-5", showAll = true, loading = false, separate = false }) {
+  const railClass = separate ? "h-16 items-center gap-2 px-1 md:h-[72px]" : "h-16 items-center gap-3 px-4 md:h-[72px] md:justify-between md:px-6";
+  if (!loading && !platforms.length) return null;
   const options = showAll ? [{ id: "", title: "همه پلتفرم‌ها" }, ...platforms] : platforms;
   return (
-    <div dir="rtl" className={`min-w-0 max-w-full rounded-[28px] border border-[#d5bed2] bg-[#f2eaf1] ${className}`}>
-      <HorizontalScroll label="انتخاب پلتفرم" showScrollbar={false} className="h-16 items-center gap-3 px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7a316f] md:h-[72px] md:justify-between md:px-6">
+    <div dir="rtl" className={`min-w-0 max-w-full ${separate ? "" : "rounded-2xl border border-[#d5bed2] bg-white"} ${className}`}>
+      {loading ? (
+        <div aria-hidden="true" className={`flex overflow-hidden motion-safe:animate-pulse ${railClass}`}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="flex shrink-0 items-center gap-2 px-[7px]">
+              <div className="h-11 w-11 rounded-lg bg-[#d5bed2]" />
+              <div className="h-4 w-10 rounded bg-[#d5bed2] md:w-20" />
+            </div>
+          ))}
+        </div>
+      ) : <HorizontalScroll label="انتخاب پلتفرم" showScrollbar={separate} scrollbarClassName="md:hidden" className={`${railClass} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7a316f]`}>
         {options.map((platform) => (
-          <button key={platform.id} type="button" aria-pressed={value === platform.id} onClick={() => onChange(platform.id)} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-[7px] py-1 text-base font-bold text-[#7a316f] transition-colors duration-300 hover:text-[#5a2969] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a316f] md:text-lg">
+          <button key={platform.id} type="button" aria-pressed={value === platform.id} onClick={() => onChange(platform.id)} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-1 text-base font-bold text-[#7a316f] transition-colors duration-300 hover:text-[#5a2969] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a316f] md:text-lg ${separate ? "h-14 w-32 justify-center rounded-2xl border border-[#d5bed2] bg-[#f2eaf1] px-2 hover:bg-[#eee0ec] aria-pressed:border-[#7a316f] aria-pressed:bg-[#e7d2e3] md:w-52" : "px-[7px]"}`}>
             <PlatformImage platform={platform} />
-            {platform.title}
+            <bdi className="md:hidden">{platform.short_name?.trim() || platform.title}</bdi>
+            <bdi className="hidden md:inline">{platform.title}</bdi>
           </button>
         ))}
-      </HorizontalScroll>
+      </HorizontalScroll>}
     </div>
   );
 }
 
 function PlatformImage({ platform }) {
   const src = imageUrl(platform.image);
-  if (src) return <Image src={src} width={32} height={32} alt="" unoptimized className="h-8 w-8 object-contain" />;
+  if (src) return <Image src={src} width={44} height={44} alt="" unoptimized className="h-11 w-11 object-contain" />;
   return null;
 }

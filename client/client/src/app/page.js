@@ -30,8 +30,8 @@ export default function Home() {
       <Main>
         <main className="flex flex-col gap-y-20 w-full">
           <Banner1 />
-          <GenreTabs />
           <AmazingDeals />
+          <GenreTabs />
           <NewArrivals />
           <Banner2 />
           <ExpertChoice />

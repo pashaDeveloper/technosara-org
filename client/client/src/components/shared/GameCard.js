@@ -10,8 +10,12 @@ export default function GameCard({ game, compact = false }) {
     <>
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
         {game.image ? <Image src={game.image} alt="" fill unoptimized className="object-cover" /> : <div aria-hidden="true" className="absolute inset-0 bg-gray-200 motion-safe:animate-pulse" />}
+        {Number.isFinite(score) && score > 0 && (
+          <div className="absolute bottom-2 left-2 flex rounded-md bg-black/75 px-2 py-1">
+            <StarRating rating={score * 5} />
+          </div>
+        )}
       </div>
-      {Number.isFinite(score) && score > 0 && <div className="flex justify-end"><StarRating rating={score * 5} /></div>}
       <h3 title={game.title} dir="auto" className="truncate text-left text-sm font-bold md:text-base">{game.title}</h3>
     </>
   );

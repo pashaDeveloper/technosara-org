@@ -127,12 +127,10 @@ function SpecValue({ label, value }) {
   );
 }
 
-function Rows({ rows, title, specs = false }) {
-  return (
-    <section className={listClass}>
-      {title && <h3 className={listHeading}>{title}</h3>}
-      <dl className="divide-y divide-[var(--line)]">
-        {rows.filter(([, value]) => Array.isArray(value) ? value.length > 0 : value).map(([label, value, Icon], index) => (
+function Rows({ rows, title, specs = false, secondaryRows = [] }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const renderRows = items => items.filter(([, value]) => Array.isArray(value) ? value.length > 0 : value).map(([label, value, Icon], index) => (
           <div key={specs ? label : index} className={`grid min-h-9 items-center gap-2.5 px-3 py-1.5 text-xs ${specs ? "group relative grid-cols-[auto_minmax(0,1fr)] last:[&:has(button)]:pb-4" : "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}`}>
             <dt className="flex min-w-0 items-center gap-2 font-medium text-[var(--ink)]">
               {!specs && Icon && <span className="grid size-5 shrink-0 place-items-center rounded bg-[var(--accent-dim)] text-[var(--ink-2)]"><Icon aria-hidden="true" /></span>}
@@ -146,8 +144,24 @@ function Rows({ rows, title, specs = false }) {
               </dd>
             )}
           </div>
-        ))}
-      </dl>
+  ));
+  return (
+    <section className={listClass}>
+      {title && <h3 className={listHeading}>{title}</h3>}
+      <dl className="divide-y divide-[var(--line)]">{renderRows(rows)}</dl>
+      {secondaryRows.length > 0 && (
+        <>
+          <div className="flex justify-center py-1">
+            <button type="button" aria-expanded={expanded} aria-controls={detailsId}
+              aria-label={expanded ? "جمع کردن مشخصات بیشتر" : "نمایش مشخصات بیشتر"}
+              onClick={() => setExpanded(value => !value)}
+              className="grid h-7 w-7 place-items-center rounded-full border border-[var(--line-2)] bg-[var(--bg)] text-[var(--accent)] hover:bg-[var(--accent-dim)]">
+              {expanded ? <FiMinus aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+            </button>
+          </div>
+          <dl id={detailsId} hidden={!expanded} className="divide-y divide-[var(--line)]">{renderRows(secondaryRows)}</dl>
+        </>
+      )}
     </section>
   );
 }
@@ -175,11 +189,9 @@ function Overview({ game, showTitle = true }) {
     ["پلتفرم", game.platformNames],
     ["ژانر", game.genreNames?.filter(name => /(?=\p{Script=Arabic})\p{Letter}/u.test(name))],
     ["شرکت سازنده", game.developerNames],
-    ["ناشر", publishers],
     ["حجم بازی", storage],
     ["تاریخ انتشار", date && Number.isFinite(date.valueOf()) ? date.toLocaleDateString("fa-IR", { dateStyle: "long", timeZone: "UTC" }) : ""],
     ["رده سنی", asArray(game.age_ratings).map(item => [item?.system, item?.rating].filter(Boolean).join(" ")).filter(Boolean)],
-    ["حالت بازی", game.modeNames],
   ];
   const capabilities = gameCapabilityOptions.map(([key, label]) => [
     label, <AvailabilityStatus key={key} available={game[key] ?? game.capability_status?.[key]} />,
@@ -187,7 +199,8 @@ function Overview({ game, showTitle = true }) {
   const offers = asArray(game.offers).filter(item => /^https?:\/\//i.test(item?.store_url) && imageUrl(item.store_url));
   return (
     <>
-      <Rows rows={[...rows, ...capabilities]} title={showTitle ? "مشخصات بازی" : undefined} specs />
+      <Rows rows={rows} secondaryRows={[["ناشر", publishers], ["حالت بازی", game.modeNames], ...capabilities]}
+        title={showTitle ? "مشخصات بازی" : undefined} specs />
       {offers.length > 0 && (
         <section className={`${listClass} mt-3`}>
           <h3 className={listHeading}>خرید بازی</h3>
