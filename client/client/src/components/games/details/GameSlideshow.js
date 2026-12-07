@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiChevronLeft, FiChevronRight, FiPlay } from "react-icons/fi";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FaPlay } from "react-icons/fa";
 import ProgressiveGameImage from "./ProgressiveGameImage";
 
 function centerSlide(track, slide, behavior = "instant") {
@@ -24,6 +25,8 @@ export default function GameSlideshow({ shots, alt, onOpen, paused }) {
   const count = shots.length;
   const buffer = count > 1 ? 3 : 0;
   const positions = Array.from({ length: count + 2 * buffer }, (_, index) => index - buffer);
+  const indicatorsPerPage = 10;
+  const firstIndicator = Math.floor(active / indicatorsPerPage) * indicatorsPerPage;
 
   useEffect(() => {
     const track = trackRef.current;
@@ -98,7 +101,7 @@ export default function GameSlideshow({ shots, alt, onOpen, paused }) {
               <button type="button" className="edge-slide" key={position} tabIndex={current ? 0 : -1}
                 aria-label={alt(index)} aria-current={current || undefined}
                 onClick={(event) => {
-                  if (current) {
+                  if (current || shots[index].videoUrl) {
                     onOpen(index, event);
                   } else {
                     centerSlide(trackRef.current, event.currentTarget,
@@ -116,9 +119,7 @@ export default function GameSlideshow({ shots, alt, onOpen, paused }) {
                   centerSlide(trackRef.current, slide);
                 }}>
                 {shots[index].src && <ProgressiveGameImage {...shots[index]} alt="" loading={position >= -1 && position <= 1 ? "eager" : "lazy"} />}
-                {shots[index].videoUrl && <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-                  <span className="grid size-14 place-items-center rounded-full bg-black/70 text-white"><FiPlay className="size-6" /></span>
-                </span>}
+                {shots[index].videoUrl && <span aria-hidden="true" className="edge-slide-play"><span><FaPlay /></span></span>}
               </button>
             );
           })}
@@ -129,9 +130,10 @@ export default function GameSlideshow({ shots, alt, onOpen, paused }) {
         </>}
       </div>
       {count > 1 && <div className="edge-carousel-indicators">
-        {shots.map((_, index) => (
-          <button type="button" key={index} aria-label={alt(index)} aria-current={index === active || undefined} onClick={() => goTo(index)} />
-        ))}
+        {shots.slice(firstIndicator, firstIndicator + indicatorsPerPage).map((_, position) => {
+          const index = firstIndicator + position;
+          return <button type="button" key={index} aria-label={alt(index)} aria-current={index === active || undefined} onClick={() => goTo(index)} />;
+        })}
       </div>}
     </div>
   );

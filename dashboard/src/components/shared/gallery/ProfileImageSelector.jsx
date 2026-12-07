@@ -18,6 +18,9 @@ const ProfileImageSelector = ({
   editorHeight = 800,
   buttonClassName = "",
   renderTrigger,
+  editableSource,
+  renderImageActions,
+  limitOriginalSize = true,
 }) => {
   const deviceInput = useRef(null);
   const [showModal, setShowModal] = useState(false);
@@ -32,8 +35,13 @@ const ProfileImageSelector = ({
   const handleDeviceSelection = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-        toast.error('یک تصویر PNG، JPEG یا WebP با حجم حداکثر ۵ مگابایت انتخاب کنید');
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+        toast.error('یک تصویر PNG، JPEG یا WebP انتخاب کنید.');
+        e.target.value = '';
+        return;
+      }
+      if (limitOriginalSize && file.size > 5 * 1024 * 1024) {
+        toast.error('حجم تصویر باید حداکثر ۵ مگابایت باشد.');
         e.target.value = '';
         return;
       }
@@ -45,6 +53,21 @@ const ProfileImageSelector = ({
   const setUploading = (value) => {
     setIsUploading(value);
     onUploadStateChange?.(value);
+  };
+
+  const editCurrentImage = async () => {
+    setUploading(true);
+    try {
+      const response = await fetch(editableSource);
+      if (!response.ok) throw new Error();
+      const image = await response.blob();
+      if (!image.type.startsWith("image/") || !image.size) throw new Error();
+      setCropFile(new File([image], "image", { type: image.type }));
+    } catch {
+      toast.error("تصویر فعلی برای ویرایش باز نشد. می‌توانید فایل را از دستگاه انتخاب کنید.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const applyDeviceImage = async (file, previewUrl) => {
@@ -118,6 +141,11 @@ const ProfileImageSelector = ({
       >
         <CloudUpload className="h-5 w-5 dark:!text-blue-700" />
         {deviceOnly ? 'انتخاب عکس از سیستم' : 'انتخاب عکس پروفایل*'}
+      </button>}
+
+      {renderImageActions ? renderImageActions({ edit: editCurrentImage, disabled: disabled || isUploading }) : editableSource && <button type="button" disabled={disabled || isUploading}
+        onClick={editCurrentImage} className="mt-2 text-sm underline underline-offset-4">
+        ویرایش تصویر فعلی
       </button>}
 
       {deviceOnly && <input ref={deviceInput} type="file" accept="image/png, image/jpeg, image/webp" className="hidden" onChange={handleDeviceSelection} disabled={disabled || isUploading} />}

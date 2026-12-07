@@ -1,12 +1,52 @@
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiBriefcase, FiChevronLeft, FiHardDrive, FiSun, FiUsers } from "react-icons/fi";
+import StarRating from "@/components/shared/StarRating";
 import { asArray, formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 import ProgressiveGameImage from "./ProgressiveGameImage";
 
+function PortraitCovers({ game }) {
+  const [selected, setSelected] = useState(0);
+  const platforms = new Map(asArray(game.platform_ids).map(platform => [String(platform?._id ?? platform), platform]));
+  const platformCovers = asArray(game.platform_covers)
+    .filter(cover => cover && cover.show_in_portrait !== false && (!platforms.size || platforms.has(String(cover.platform_id))))
+    .map(cover => {
+      const platform = platforms.get(String(cover.platform_id));
+      const image = gameImage(imageUrl(cover.high_quality) || cover.low_quality, cover.low_quality);
+      return { ...image, id: cover.platform_id, thumbnail: imageUrl(cover.low_quality) || image.src,
+        alt: [game.title, platform?.name].filter(Boolean).join(" · ") };
+    })
+    .filter(cover => cover.src);
+  const original = gameImage(imageUrl(game.detail_poster) ? game.detail_poster : game.image, game.image);
+  const covers = [
+    ...(original.src ? [{ ...original, id: "original", thumbnail: original.src, alt: `کاور اصلی ${game.title}` }] : []),
+    ...platformCovers,
+  ];
+  const index = selected < covers.length ? selected : 0;
+  const poster = covers[index];
+  if (!poster) return null;
+  const score = typeof game.rating === "number" ? game.rating : game.rating?.mean;
+
+  return (
+    <div className="edge-detail-poster edge-portrait-covers">
+      {Number.isFinite(score) && score > 0 && <div className="mb-1 flex justify-center"><StarRating rating={score * 5} /></div>}
+      <div className="edge-portrait-artwork">
+        <ProgressiveGameImage className="edge-portrait-main" src={poster.src} preview={poster.preview} alt={poster.alt || game.title} />
+        {platformCovers.length > 0 && <div className="edge-portrait-controls" role="group" aria-label="کاور بازی و پلتفرم‌ها">
+          {covers.map((cover, position) => (
+            <button key={cover.id} type="button" aria-label={cover.alt} aria-pressed={position === index}
+              onClick={() => setSelected(position)}>
+              <ProgressiveGameImage src={cover.thumbnail} alt="" />
+            </button>
+          ))}
+        </div>}
+      </div>
+    </div>
+  );
+}
+
 export function GameHeading({ game }) {
   const metaFrameRef = useRef(null);
-  const poster = gameImage(imageUrl(game.detail_poster) ? game.detail_poster : game.image, game.image);
   const developers = game.developerNames?.join("، ");
   const date = game.release_date && Number.isFinite(new Date(game.release_date).getTime())
     ? new Date(game.release_date).toLocaleDateString("fa-IR", { dateStyle: "long", timeZone: "UTC" })
@@ -52,7 +92,7 @@ export function GameHeading({ game }) {
           </div></div>}
         </div>
       </div>
-      {poster.src && <ProgressiveGameImage className="edge-detail-poster" {...poster} alt={game.title} />}
+      <PortraitCovers key={game._id || game.title} game={game} />
     </div>
   );
 }
@@ -65,24 +105,32 @@ export default function GameHero({ game, children }) {
     const artwork = artworkRef.current;
     const viewport = artwork?.parentElement;
     if (!viewport) return;
+    const motion = window.matchMedia("(max-width: 600px), (prefers-reduced-motion: reduce)");
     let frame;
-    const renderPosition = () => {
+    const update = () => {
       frame = undefined;
-      const bounds = viewport.getBoundingClientRect();
-      const scroll = Math.max(window.scrollY, -bounds.top, 0);
-      const offset = Math.min(bounds.height * 0.2, scroll * 0.55);
-      artwork.style.setProperty("--hero-scroll-offset", `${offset}px`);
+      if (motion.matches) {
+        artwork.style.removeProperty("transform");
+        return;
+      }
+      const { top, height } = viewport.getBoundingClientRect();
+      const scrolled = Math.max(0, viewport.offsetTop - top);
+      const offset = Math.min(scrolled * 0.6, height * 0.12);
+      artwork.style.transform = offset ? `translateY(${-offset}px)` : "";
     };
-    const queuePosition = () => {
-      if (frame === undefined) frame = window.requestAnimationFrame(renderPosition);
+    const schedule = () => {
+      if (frame === undefined) frame = requestAnimationFrame(update);
     };
-    renderPosition();
-    window.addEventListener("scroll", queuePosition, { capture: true, passive: true });
-    window.addEventListener("resize", queuePosition);
+    schedule();
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
+    window.addEventListener("resize", schedule);
+    motion.addEventListener("change", schedule);
     return () => {
-      window.removeEventListener("scroll", queuePosition, true);
-      window.removeEventListener("resize", queuePosition);
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+      motion.removeEventListener("change", schedule);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      artwork.style.removeProperty("transform");
     };
   }, [banner]);
 

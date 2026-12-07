@@ -104,11 +104,12 @@ async function detail(id, { internal = false } = {}) {
   const gameQuery = Game.findById(id).populate('genre_ids game_mode_ids game_series_ids theme_ids developer_ids publisher_ids cover_media_id');
   const achievementsQuery = mongoose.model('Achievement').find({ game_id: id });
   if (!internal) {
-    gameQuery.populate('platform_ids', 'code name');
+    gameQuery.populate('platform_ids', 'code name').populate('feature_ids', 'value code slug name name_en');
     achievementsQuery.populate('platform_id', 'code name');
   }
   const game = await gameQuery.lean();
   if (!game || (!internal && game.publication_status !== 'published')) throw fail('Game not found', 404);
+  if (!internal) game.capability_status = require('../utils/gameCapabilities').catalogCapabilityStatus(game);
   const query = { game_id: id };
   const [editions, game_platforms, contents, media, age_ratings, groups, achievements, store_products, news, similar_games] = await Promise.all([
     mongoose.model('Edition').find(query).lean(),

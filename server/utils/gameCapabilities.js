@@ -101,4 +101,17 @@ async function capabilityFilter(key) {
     ...previous.map(condition => ({ [field]: { $exists: false }, ...condition })),
   ] }] };
 }
-module.exports = { definitions, infer, validateStates, capabilityValues, matches, capabilityFilter };
+function catalogCapabilityStatus(game) {
+  const status = { ...game.capability_status };
+  for (const item of definitions) {
+    if (typeof status[item.key] === 'boolean') continue;
+    const platforms = item.group === 'platform' ? game.platform_capabilities || [] : [];
+    const references = (item.group === 'mode' ? game.game_mode_ids : game.feature_ids) || [];
+    if (platforms.some(row => row.status?.[item.key] === true) ||
+        references.some(row => row && matches(row, item))) status[item.key] = true;
+    else if (platforms.some(row => row.status?.[item.key] === false)) status[item.key] = false;
+  }
+  return status;
+}
+
+module.exports = { definitions, infer, validateStates, capabilityValues, matches, capabilityFilter, catalogCapabilityStatus };

@@ -78,11 +78,12 @@ const Platform = require('../models/platform.model');
 exports.getStorefrontFilters = async () => {
   const groups = await Promise.all(Object.entries(storefrontFields).map(async ([key, [field, model]]) => {
     const options = key === 'platform'
-      ? await Platform.find(visiblePlatform).select('name name_fa name_en').sort({ sort_order: 1, name: 1 }).lean()
+      ? await Platform.find(visiblePlatform).select('name name_fa name_en logo thumbnail').sort({ sort_order: 1, name: 1 }).lean()
       : await require(`../models/${model}.model`).find({ _id: { $in: await Game.distinct(field, published) } })
         .select('name name_fa name_en').sort({ name: 1 }).lean();
     return [key === 'age' ? 'ages' : `${key}s`, options.map(option => ({
-      id: option._id, title: option.name_fa || option.name || option.name_en
+      id: option._id, title: option.name_fa || option.name || option.name_en,
+      ...(key === 'platform' && { image: option.logo || option.thumbnail })
     }))];
   }));
   return Object.fromEntries(groups);
@@ -127,9 +128,14 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       else query._id = filter;
       if (query.$and) delete query._id;
     }
-    const { $and: capabilityConditions, ...capabilityFields } = await require('../utils/gameCapabilities').capabilityFilter(req.query.capability);
-    Object.assign(query, capabilityFields);
-    if (capabilityConditions) query.$and = [...(query.$and || []), ...capabilityConditions];
+    const { capabilityFilter } = require('../utils/gameCapabilities');
+    const capability = req.query.capability;
+    const keys = storefront && typeof capability === 'string' ? [...new Set(capability.split(','))] : [capability];
+    const capabilityFilters = await Promise.all(keys.map(capabilityFilter));
+    for (const { $and: conditions, ...fields } of capabilityFilters) {
+      Object.assign(query, fields);
+      if (conditions) query.$and = [...(query.$and || []), ...conditions];
+    }
     if (search) {
       Object.assign(query, gameTitleSearch(search));
     }
@@ -142,7 +148,7 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       .limit(limitNum)
       .sort(storefront ? { release_date: -1, _id: -1 } : { createdAt: -1, _id: -1 })
       .populate({ path: "cover_media_id", select: "url" });
-    if (storefront) gamesQuery.select("title short_description image cover_media_id rating");
+    if (storefront) gamesQuery.select("title slug short_description image cover_media_id rating");
     else gamesQuery
       .populate({ path: "platform_ids", select: "name name_en code" })
       .populate({ path: "developer_ids", select: "name name_fa name_en slug" })

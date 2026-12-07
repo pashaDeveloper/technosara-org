@@ -92,7 +92,7 @@ test('imports full data and a store product once, then preserves manual edits on
   const request = fetcher({ 10: { 10: { success: true, data: { steam_appid: 10, type: 'game' } } }, 20: { 20: { success: true, data: child } } });
   const first = await service.importOne(gameId, { app_id: '20', parent_app_id: '10' }, id(), request);
   assert.equal(first.created, true);
-  assert.equal(savedContent.publication_status, 'draft');
+  assert.equal(savedContent.publication_status, 'published');
   assert.equal(savedContent.source_data.data.detailed_description, child.detailed_description);
   assert.equal(savedProduct.price.value, 9.99);
   assert.equal(String(savedProduct.content_id), String(savedContent._id));

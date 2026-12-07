@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FiChevronLeft, FiChevronRight, FiX } from "react-icons/fi";
-import { asArray, formatNumber, gameImage } from "./gameDetailMedia";
+import { asArray, formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 import GameSlideshow from "./GameSlideshow";
 import ProgressiveGameImage from "./ProgressiveGameImage";
 
@@ -19,36 +19,33 @@ const sampleNews = [
   "مسیرهای تازه‌ای به بخش مسابقه اضافه می‌شوند",
 ];
 
-function galleryVideo(value) {
+function uploadedVideoUrl(value) {
   try {
     const url = new URL(value);
-    if (!['https:', 'http:'].includes(url.protocol)) return null;
-    const host = url.hostname.replace(/^www\./, '');
-    const youtubeId = host === 'youtu.be' ? url.pathname.slice(1) : host === 'youtube.com'
-      ? url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] : '';
-    if (youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId)) {
-      return { src: 'https://i.ytimg.com/vi/' + youtubeId + '/hqdefault.jpg',
-        embed: 'https://www.youtube-nocookie.com/embed/' + youtubeId + '?autoplay=1', videoUrl: url.href };
-    }
-    return { videoUrl: url.href, direct: /\.(mp4|webm|ogg|ogv)$/i.test(url.pathname) };
+    if (url.protocol !== 'https:' || !/\.(mp4|webm|ogg|ogv)$/i.test(url.pathname)) return null;
+    const stored = url.hostname === 'res.cloudinary.com'
+      ? /^\/[^/]+\/video\/upload\//.test(url.pathname)
+      : /\.arvanstorage\.(ir|com)$/.test(url.hostname)
+        || /\/game\/[^/]+\/[^/]+-[\w-]{12}\.mp4$/i.test(url.pathname);
+    return stored ? url.href : null;
   } catch {
     return null;
   }
 }
 
 export default function GameGallery({ game }) {
-  const images = asArray(game.screenshots).map(shot => gameImage(shot)).filter(({ src }) => src);
   const videos = [...new Set([game.trailer, game.gameplay, ...asArray(game.trailers), ...asArray(game.gameplay_videos), ...asArray(game.videos)]
-    .map(item => typeof item === 'string' ? item : item?.url || item?.secure_url).filter(Boolean))]
-    .map(galleryVideo).filter(Boolean);
-  const shots = [];
-  for (let position = 0; position < Math.max(images.length, videos.length); position++) {
-    if (images[position]) shots.push(images[position]);
-    if (videos[position]) shots.push({
-      src: game.video_source_keys?.find(source => source.url === videos[position].videoUrl)?.thumbnail || images[position]?.src,
-      ...videos[position],
-    });
-  }
+    .map(item => uploadedVideoUrl(typeof item === 'string' ? item : item?.url || item?.secure_url)).filter(Boolean))];
+  const thumbnails = new Map(asArray(game.video_source_keys)
+    .map(source => [uploadedVideoUrl(source?.url), imageUrl(source?.thumbnail)])
+    .filter(([url, thumbnail]) => url && thumbnail));
+  const videoPosters = new Set(videos.map(url => thumbnails.get(url)).filter(Boolean));
+  const images = asArray(game.screenshots).map(shot => gameImage(shot))
+    .filter(({ src, preview }) => src && !videoPosters.has(src) && !videoPosters.has(preview));
+  const shots = [
+    ...videos.map((videoUrl, index) => ({ videoUrl, src: thumbnails.get(videoUrl) || images[index]?.src })),
+    ...images,
+  ];
   const [selected, setSelected] = useState(0);
   const [opened, setOpened] = useState(false);
   const dialog = useRef(null);
@@ -98,10 +95,7 @@ export default function GameGallery({ game }) {
           if (event.key === "ArrowRight") move(-1);
         }}>
         {opened && <div>
-          {shots[index].embed ? <iframe className="aspect-video w-[min(85vw,960px)]" src={shots[index].embed}
-            title={alt(index)} allow="autoplay; fullscreen" allowFullScreen />
-          : shots[index].direct ? <video key={shots[index].videoUrl} className="edge-dialog-image" src={shots[index].videoUrl} controls autoPlay playsInline />
-          : shots[index].videoUrl ? <a href={shots[index].videoUrl} target="_blank" rel="noreferrer" className="block p-8 text-white">پخش ویدیو در منبع</a>
+          {shots[index].videoUrl ? <video key={shots[index].videoUrl} className="edge-dialog-image" src={shots[index].videoUrl} poster={shots[index].src} controls autoPlay playsInline />
           : <ProgressiveGameImage className="edge-dialog-image" {...shots[index]} alt={alt(index)} />}
           <button type="button" className="game-gallery-close" aria-label="بستن تصویر" onClick={() => dialog.current.close()}><FiX /></button>
           {shots.length > 1 && <>

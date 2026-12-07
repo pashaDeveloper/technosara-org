@@ -290,11 +290,18 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
     let content = product ? await Content.findById(product.content_id).setOptions({ withDeleted: true }) : await Content.findOne({ game_id: gameId, slug: preview.content.slug }).setOptions({ withDeleted: true });
     if (product && !content || content && (content.isDeleted || String(content.game_id) !== String(gameId))) throw fail('محتوای موجود حذف شده یا متعلق به بازی دیگری است.', 409);
     const created = !content;
-    if (product && content && require('./importCompletion').completion(content, 'dlc').complete) return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, created: false, complete: true, warnings: preview.warnings };
+    if (product && content && require('./importCompletion').completion(content, 'dlc').complete) {
+      if (content.publication_status === 'draft') {
+        content.publication_status = 'published';
+        await content.save();
+      }
+      return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, created: false, complete: true, warnings: preview.warnings };
+    }
     if (!content) {
-      content = new Content({ ...preview.content, game_id: gameId, publication_status: 'draft', creator: admin });
+      content = new Content({ ...preview.content, game_id: gameId, publication_status: 'published', creator: admin });
     }
     content.source_data = { provider: input.provider, market: 'US', parent_app_id: preview.parent_app_id, ...preview.raw }; content.last_synced_at = new Date();
+    if (content.publication_status === 'draft') content.publication_status = 'published';
     await content.save();
     if (!product) {
       product = await Product.findOneAndUpdate(filter, { $setOnInsert: { ...filter, content_id: content._id, creator: admin } }, { upsert: true, new: true, runValidators: true });

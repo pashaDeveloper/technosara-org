@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 const baseSchema = require('./baseSchema.model');
+const imageSizeSchema = new mongoose.Schema({
+  url: String,
+  before: Number,
+  after: Number,
+}, { _id: false });
 const schema = new mongoose.Schema({
   ...baseSchema.obj,
   code: {
@@ -63,6 +68,8 @@ const schema = new mongoose.Schema({
   },
   thumbnail: { type: String, trim: true, default: null },
   preview: { type: String, trim: true, default: null },
+  thumbnail_size: { type: imageSizeSchema, default: null },
+  logo_size: { type: imageSizeSchema, default: null },
   logo: {
     type: String,
     trim: true,

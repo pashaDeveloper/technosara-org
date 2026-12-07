@@ -72,18 +72,19 @@ export default function GameDescription({ game, children }) {
       <div className="mx-auto max-w-[1200px]">
         <div className="min-w-0">
           {description && <>
-            <h2 id="game-description-title" dir="auto" className="mb-3 text-start text-[clamp(26px,4vw,40px)] font-extrabold text-gray-900">
-              {game.title}
+            <h2 id="game-description-title" dir="rtl" className="mb-3 text-left text-[clamp(26px,4vw,40px)] font-extrabold text-gray-900">
+              <bdi>{game.title}</bdi>
             </h2>
             <div ref={textFrameRef} id="game-description-text">
               <div
                 ref={textRef}
+                dir="rtl"
                 className="text-[15px] leading-[1.9] text-gray-700 [overflow-wrap:anywhere] data-[expanded=false]:max-h-[14lh] data-[expanded=false]:overflow-hidden data-[fade=true]:[mask-image:linear-gradient(to_bottom,#000_12lh,transparent_14lh)]"
                 data-expanded={expanded}
                 data-fade={!expanded && overflowing}
               >
                 {description.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/).map((paragraph, index) => (
-                  <p key={index} dir="auto" className="mb-3 whitespace-pre-line text-start last:mb-0">{paragraph}</p>
+                  <p key={index} className="mb-3 whitespace-pre-line text-right last:mb-0">{paragraph}</p>
                 ))}
               </div>
             </div>

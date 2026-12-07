@@ -5,6 +5,14 @@ const { validatePlatformRelations } = require('../utils/platformRelations');
 const { platformCode } = require('../utils/platformNames');
 const { generateSlug } = require('../utils/slug');
 
+function imageSizes(req) {
+  return Object.fromEntries(['thumbnail', 'logo'].flatMap(field => {
+    const uploaded = req.uploadedFiles?.[field]?.[0];
+    if (uploaded) return [[`${field}_size`, { url: uploaded.url, before: uploaded.original_bytes, after: uploaded.bytes }]];
+    return req.body[field] === null || req.body[field] === '' ? [[`${field}_size`, null]] : [];
+  }));
+}
+
 async function validRelations(req, res) {
   const error = await validatePlatformRelations(req.body, req.params?.id, Platform, Brand);
   if (!error) return true;
@@ -18,6 +26,7 @@ exports.addPlatform = async (req, res) => {
   try {
     const { body } = req;
     const platform = new Platform({
+    ...imageSizes(req),
     status: body.status,
       code: platformCode(body.name),
       name: body.name,
@@ -119,6 +128,7 @@ exports.getPlatform = async (req, res) => {
 exports.updatePlatform = async (req, res) => {
   const { body } = req;
   const updatedPlatform = {
+    ...imageSizes(req),
     status: body.status,
     name: body.name,
     ...(body.short_name !== undefined ? { short_name: body.short_name || null } : {}),

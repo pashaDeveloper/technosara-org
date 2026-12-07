@@ -1,0 +1,18 @@
+export const gameCapabilityOptions = [
+  ["has_persian_subtitles", "زیرنویس دارد"],
+  ["has_dubbing", "دوبله دارد"],
+  ["has_game_pass", "گیم پس"],
+  ["has_ps_plus", "پلاس"],
+  ["single_player", "تک‌نفره"],
+  ["online_multiplayer", "چندنفرهٔ آنلاین"],
+  ["local_multiplayer", "چندنفرهٔ محلی"],
+  ["online_coop", "همکاری آنلاین"],
+  ["local_coop", "همکاری محلی"],
+  ["crossplay", "بازی بین پلتفرمی"],
+  ["cloud_saves", "ذخیرهٔ ابری"],
+  ["hdr", "HDR"],
+  ["4k", "4K"],
+  ["120fps", "۱۲۰ فریم بر ثانیه"],
+  ["vr", "واقعیت مجازی"],
+  ["ray_tracing", "رهگیری پرتو (Ray Tracing)"],
+];

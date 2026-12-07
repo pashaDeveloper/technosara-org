@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-export default function HorizontalScroll({ children, className = "", label, scrollbarClassName = "", railRef }) {
+export default function HorizontalScroll({ children, className = "", label, scrollbarClassName = "", railRef, showScrollbar = true }) {
   const railId = useId();
   const internalRail = useRef(null);
   const rail = railRef ?? internalRail;
@@ -11,6 +11,7 @@ export default function HorizontalScroll({ children, className = "", label, scro
   const [thumb, setThumb] = useState({ width: 100, position: 0 });
 
   useEffect(() => {
+    if (!showScrollbar) return;
     const element = rail.current;
     const update = () => {
       const width = Math.min(100, element.clientWidth / element.scrollWidth * 100);
@@ -24,7 +25,7 @@ export default function HorizontalScroll({ children, className = "", label, scro
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     return () => { element.removeEventListener("scroll", update); observer.disconnect(); };
-  }, [children, rail]);
+  }, [children, rail, showScrollbar]);
 
   const move = (event) => {
     if (!dragging.current) return;
@@ -56,7 +57,7 @@ export default function HorizontalScroll({ children, className = "", label, scro
       <div id={railId} ref={rail} tabIndex={0} aria-label={label} className={`arrowless-scroll flex overflow-x-auto overscroll-x-contain ${className}`}>
         {children}
       </div>
-      {thumb.width < 100 && <div ref={track} role="scrollbar" aria-controls={railId} aria-label="پیمایش افقی" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(thumb.position / (100 - thumb.width) * 100)} tabIndex={0}
+      {showScrollbar && thumb.width < 100 && <div ref={track} role="scrollbar" aria-controls={railId} aria-label="پیمایش افقی" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(thumb.position / (100 - thumb.width) * 100)} tabIndex={0}
         onPointerDown={start} onPointerMove={move} onPointerUp={() => { dragging.current = null; }} onPointerCancel={() => { dragging.current = null; }}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

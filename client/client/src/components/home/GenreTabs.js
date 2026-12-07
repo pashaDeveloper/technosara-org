@@ -12,12 +12,13 @@ export default function GenreTabs() {
 
   return (
     <Container className="-mt-12">
-      <section dir="rtl" aria-label="ژانر بازی‌ها" className="relative -mx-4 bg-gray-100 md:mx-0 md:rounded-md">
-        <HorizontalScroll label="ژانر بازی‌ها" scrollbarClassName="mt-3 mb-3" className="flex min-h-20 items-center gap-6 overflow-x-auto overscroll-x-contain px-5 md:min-h-[84px] md:justify-between md:gap-7 md:px-9">
+      <section dir="rtl" aria-label="ژانر بازی‌ها" className="relative rounded-[28px] border border-[#76ccb4] bg-[#eafff9]">
+        <HorizontalScroll label="ژانر بازی‌ها" showScrollbar={false} className="flex h-16 items-center gap-3 overflow-x-auto overscroll-x-contain px-4 md:h-[72px] md:justify-between md:px-6">
           {isLoading || (!isError && !genres.length) ? Array.from({ length: 10 }, (_, index) => (
             <div key={index} aria-hidden="true" className="h-4 w-20 shrink-0 animate-pulse rounded bg-gray-200" />
-          )) : genres.map((genre, index) => (
-            <Link key={genre._id} href={`/games?genre=${encodeURIComponent(genre._id)}`} title={genre.description} className={`relative shrink-0 whitespace-nowrap py-2 text-lg font-black leading-7 transition-colors hover:text-sky-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-500 md:text-xl md:leading-7 md:text-gray-700 ${index === 0 ? "text-sky-400 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky-400 after:content-[''] md:after:hidden" : "text-gray-700"}`}>
+          )) : genres.map((genre) => (
+            <Link key={genre._id} href={`/games?genre=${encodeURIComponent(genre._id)}`} title={genre.description}
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap px-[7px] py-1 text-base font-bold text-[#199270] transition-colors duration-300 hover:text-[#195141] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#199270] md:text-lg">
               {genre.name_fa || genre.name}
             </Link>
           ))}

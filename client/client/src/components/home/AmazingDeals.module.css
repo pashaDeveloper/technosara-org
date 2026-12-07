@@ -1,0 +1,27 @@
+@property --stock-frame-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 40deg;
+}
+
+.frame {
+  border: 2px solid var(--line);
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--stock-frame-angle, 40deg), #cef4e8, var(--bg) 42%, #eedcf7 78%, #cef4e8);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame:focus-within {
+    animation: stock-frame-spin 3.5s linear infinite;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .frame:hover {
+    animation: stock-frame-spin 3.5s linear infinite;
+  }
+}
+
+@keyframes stock-frame-spin {
+  to { --stock-frame-angle: 400deg; }
+}

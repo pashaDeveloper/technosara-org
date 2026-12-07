@@ -17,18 +17,18 @@
 
 import { Provider } from "react-redux";
 import { store } from "./store";
-import React from "react";
-import AnimatedCursor from "react-animated-cursor";
+import { useEffect } from "react";
 
 const Providers = ({ children }) => {
+  useEffect(() => {
+    for (const element of document.querySelectorAll('[style*="cursor"]')) {
+      if (element.style.cursor === "none") element.style.removeProperty("cursor");
+    }
+  }, []);
+
   return (
     <Provider store={store}>
       {children}
-      <AnimatedCursor
-        innerSize={10}
-        color="0, 0, 0"
-        showSystemCursor={false}
-      />
     </Provider>
   );
 };

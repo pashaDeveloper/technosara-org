@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { HiOutlineChevronLeft } from "react-icons/hi";
 import Main from "@/components/shared/layouts/Main";
+import GameCard from "@/components/shared/GameCard";
+import HorizontalScroll from "@/components/shared/HorizontalScroll";
 import GameHero, { GameHeading } from "@/components/games/details/GameHero";
 import GameGallery from "@/components/games/details/GameGallery";
 import GameDescription from "@/components/games/details/GameDescription";
@@ -14,6 +16,33 @@ import GameInfoSheet, { DesktopGameInfo } from "@/components/games/details/GameI
 import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import "./game-detail.css";
+
+function SimilarGames({ games }) {
+  const rail = useRef(null);
+  if (!games?.length) return null;
+
+  const advance = () => {
+    const element = rail.current;
+    element.scrollBy({
+      left: -element.clientWidth * 0.85,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  };
+  return (
+    <section dir="rtl" aria-labelledby="similar-games-title" className="my-6 min-w-0">
+      <h2 id="similar-games-title" className="mb-3 text-base font-semibold">بازی‌های مشابه</h2>
+      <div className="relative min-w-0">
+        <HorizontalScroll railRef={rail} label="بازی‌های مشابه" className="games-scroll w-full min-w-0 snap-x snap-mandatory gap-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
+          {games.map(game => <GameCard key={game.id} game={{ ...game, title: game.name_fa || game.title, image: imageUrl(game.image) }} compact />)}
+        </HorizontalScroll>
+        {games.length > 1 && <button type="button" onClick={advance} aria-label="بازی‌های مشابه بعدی"
+          className="absolute left-0 top-[88px] z-10 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line-2)] bg-[var(--bg)] text-[var(--accent)] shadow-sm hover:bg-[var(--accent-dim)] md:top-28">
+          <HiOutlineChevronLeft aria-hidden="true" className="h-5 w-5" />
+        </button>}
+      </div>
+    </section>
+  );
+}
 
 function MobileGameInfo({ game }) {
   const dialogRef = useRef(null);
@@ -117,7 +146,9 @@ function GameDetailSkeleton({ loading }) {
 }
 
 export default function GameDetail() {
-  const id = useSearchParams().get("game_id");
+  const { id: routeId } = useParams();
+  const legacyId = useSearchParams().get("game_id");
+  const id = routeId || legacyId;
   const { currentData, isFetching, error, refetch } = useGetGameQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const game = currentData?.data;
   const missing = !id || error?.status === 404;
@@ -134,12 +165,12 @@ export default function GameDetail() {
               <GameGallery game={game} />
               <section className="edge-main edge-game-introduction">
                 <GameDescription game={game}>
+                  <SimilarGames games={game.similar_games} />
                   {game.missions?.length > 0 && <section className="my-6" aria-label="مراحل داستانی">
                     <h2 className="mb-3 text-base font-semibold">مراحل داستانی</h2>
-                    <ol className="ms-3 border-s-2 border-pink-300">
+                    <ol className="edge-mission-timeline ms-3">
                       {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="relative pb-6 ps-6 last:pb-0">
-                        <span aria-hidden="true" className="absolute -start-[11px] top-1 size-5 rounded-full bg-pink-500" />
-                        <p className="text-sm opacity-75">{mission.chapter} ? {mission.order}</p>
+                        <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
                         <h3 className="font-semibold">{mission.title}</h3>
                         {mission.description && <p className="mt-1 text-sm leading-6">{mission.description}</p>}
                         {typeof mission.imageUrl === 'string' && mission.imageUrl.startsWith('https://static.wikia.nocookie.net/') &&
@@ -151,31 +182,6 @@ export default function GameDetail() {
                     <GameRatings rating={game.rating} />
                     <GameComments reviews={game.reviews} />
                   </div>
-                  {game.similar_games?.length > 0 && (
-                    <section aria-labelledby="similar-games-title" className="mt-6">
-                      <h2 id="similar-games-title" className="mb-3 text-base font-semibold">بازی‌های مشابه</h2>
-                      <ul className="flex flex-wrap gap-2">
-                        {game.similar_games.map(similar => {
-                          const cover = imageUrl(similar.image);
-                          const card = (
-                            <>
-                              <span className="relative block aspect-square overflow-hidden rounded-t-lg bg-slate-100">
-                                {cover && <Image src={cover} alt="" fill sizes="128px" unoptimized className="object-cover" />}
-                              </span>
-                              <bdi className="block break-words p-2 text-sm">{similar.name_fa || similar.title}</bdi>
-                            </>
-                          );
-                          return (
-                            <li key={similar.id} className="w-32 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                              {similar._id ? (
-                                <Link href={`/game?game_id=${encodeURIComponent(similar._id)}`} className="block hover:text-blue-800">{card}</Link>
-                              ) : card}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </section>
-                  )}
                 </GameDescription>
               </section>
               <DesktopGameInfo game={game} />

@@ -103,7 +103,7 @@ async function catalogSimilar(game) {
   const ids = similarIds(game.similar_ids, game.id);
   if (!ids.length) return [];
   const matches = await Game.find({ id: { $in: ids }, publication_status: 'published' })
-    .select('_id id title name_fa image').lean();
+    .select('_id id slug title name_fa image rating').lean();
   const byId = new Map(matches.map(match => [match.id, match]));
   const previews = new Map((game.similar_previews || []).map(row => [row.id, row]));
   return ids.flatMap(id => {

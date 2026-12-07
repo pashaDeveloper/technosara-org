@@ -137,7 +137,7 @@ test('imports into GameContent and StoreProduct once and preserves manual edits 
   t.mock.method(Product, 'findOneAndUpdate', async (_, update) => { creations++; product = new Product(update.$setOnInsert); return product; });
   const body = { provider: 'xbox', app_id: childId, parent_app_id: parentId };
   assert.equal((await service.importOne(gameId, body, null, fixture().fetcher)).created, true);
-  assert.equal(content.publication_status, 'draft');
+  assert.equal(content.publication_status, 'published');
   assert.equal(content.description, 'توضیحات فارسی افزونه');
   assert.equal(content.source_data.provider, 'xbox');
   content.title = 'Manual';

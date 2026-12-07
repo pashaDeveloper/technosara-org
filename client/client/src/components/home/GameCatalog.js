@@ -29,8 +29,9 @@ export default function GameCatalog() {
   };
 
   return (
-    <section dir="rtl" aria-label="بازی‌ها" className="mt-8 flex min-w-0 max-w-full flex-col gap-5">
-      <PlatformBadges platforms={options.data?.data?.platforms} value={platform} onChange={setPlatform} className="w-full" />
+    <section dir="rtl" aria-label="بازی‌ها" className="mt-3 flex min-w-0 max-w-full flex-col gap-5">
+      <PlatformBadges platforms={options.data?.data?.platforms} value={platform}
+        onChange={id => setPlatform(current => current === id ? "" : id)} className="w-full" showAll={false} />
       {isLoading || isFetching || (!isError && !games.length) ? (
         <div aria-hidden="true" className="flex gap-3 overflow-x-auto scrollbar-hide motion-reduce:[&>*]:animate-none">
           {Array.from({ length: 7 }, (_, index) => <div key={index} className="aspect-square w-44 shrink-0 animate-pulse rounded-lg bg-gray-100 md:w-56" />)}

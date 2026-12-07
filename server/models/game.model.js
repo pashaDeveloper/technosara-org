@@ -193,6 +193,7 @@ const schema = new mongoose.Schema({
   }],
   platform_covers: {
     type: [new mongoose.Schema({
+      show_in_portrait: { type: Boolean, default: true },
       platform_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Platform',

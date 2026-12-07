@@ -21,7 +21,7 @@ export default function GenreForm({ record, isLoading, onSubmit }) {
     <fieldset disabled={isLoading || readingImage} className="flex flex-col gap-y-4">
       <div className="flex flex-col items-center gap-y-2">
         <Controller name="image" control={control} render={({ field, fieldState }) => (
-          <ProfileAvatarInput preserveQuality deviceOnly value={field.value} onChange={field.onChange} onBusyChange={setReadingImage} error={fieldState.error?.message} />
+          <ProfileAvatarInput preserveQuality deviceOnly editCurrent editorTitle="ویرایش تصویر ژانر" value={field.value} onChange={field.onChange} onBusyChange={setReadingImage} error={fieldState.error?.message} />
         )} />
       </div>
       {definition.fields.filter(field => ['name', 'name_en', 'slug', 'description'].includes(field.key)).map(field => (

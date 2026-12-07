@@ -7,15 +7,17 @@ import Container from "@/components/shared/Container";
 import GameCard from "@/components/shared/GameCard";
 import GameFilters from "@/components/games/GameFilters";
 import PlatformBadges from "@/components/games/PlatformBadges";
+import { gameCapabilityOptions } from "@/components/games/gameCapabilityOptions";
 
 export default function Games() {
   const router = useRouter();
   const params = useSearchParams();
-  const filters = Object.fromEntries(["genre", "developer", "theme", "age", "platform", "has_persian_subtitles", "has_dubbing"]
+  const filters = Object.fromEntries(["genre", "developer", "theme", "age", "platform"]
     .map((key) => [key, params.get(key) || ""]).filter(([, value]) => value));
+  const capabilities = gameCapabilityOptions.map(([key]) => key).filter(key => params.get(key) === "true");
   const page = Math.max(1, Number.parseInt(params.get("page"), 10) || 1);
   const limit = 24;
-  const games = useGetGamesQuery({ ...filters, page, limit });
+  const games = useGetGamesQuery({ ...filters, ...(capabilities.length && { capability: capabilities.join(",") }), page, limit });
   const total = games.currentData?.total || 0;
   const pageCount = Math.ceil(total / limit);
   const options = useGetGameFiltersQuery();
@@ -37,7 +39,7 @@ export default function Games() {
           {!games.isFetching && total > 0 && <p role="status" className="text-sm text-gray-500">{total.toLocaleString("fa-IR")} بازی</p>}
         </div>
         <section dir="rtl" className="grid grid-cols-12 gap-6 pb-12 md:gap-8">
-          <GameFilters options={options.data?.data} filter={filters} onChange={change} reset={reset} isLoading={options.isLoading} isError={options.isError} refetch={options.refetch} resultCount={total} resultsLoading={games.isFetching} />
+          <GameFilters options={options.data?.data} filter={filters} capabilities={capabilities} onChange={change} reset={reset} isLoading={options.isLoading} isError={options.isError} refetch={options.refetch} resultCount={total} resultsLoading={games.isFetching} />
           <div aria-busy={games.isFetching} className="col-span-12 min-w-0 md:col-span-8 lg:col-span-9">
             <PlatformBadges platforms={options.data?.data?.platforms} value={filters.platform || ""} onChange={(value) => change("platform", value)} />
             {games.isFetching ? (

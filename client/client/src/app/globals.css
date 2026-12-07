@@ -50,6 +50,46 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg: #ffffff;
+  --bg-1: #f7f9fc;
+  --bg-2: #f1f4f9;
+  --bg-3: #e6ecf5;
+  --line: #e9edf4;
+  --line-2: #d3dae7;
+  --ink: #171b24;
+  --ink-2: #485062;
+  --ink-3: #66718c;
+  --mute: #8b94ab;
+  --mute-2: #b6bdcd;
+  --accent: #0961bb;
+  --accent-strong: #004fa7;
+  --accent-dim: #e5f3ff;
+  --accent-ink: #ffffff;
+  --dark: #12151d;
+  --badge: #e3b831;
+  --ring: #dfe5f0;
+  --focus: #0759c7;
+}
+
+@supports (color: oklch(0.5 0.16 255)) {
+  :root {
+    --accent: oklch(0.5 0.16 255);
+    --accent-strong: oklch(0.44 0.16 255);
+    --accent-dim: oklch(0.96 0.03 255);
+    --badge: oklch(0.8 0.15 90);
+  }
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline-color: var(--focus);
+}
+
 h1,
 h2,
 h3,
@@ -81,7 +121,7 @@ h6 {
 
 p,
 span {
-  @apply text-slate-500;
+  color: var(--ink-3);
 }
 
 input {

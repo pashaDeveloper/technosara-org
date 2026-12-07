@@ -32,14 +32,15 @@ export default function PlatformCovers({ value, onChange, selectedIds, platforms
   let covers;
   try { covers = JSON.parse(value || '[]'); } catch { covers = []; }
   latest.current = { covers, onChange };
-  function setCover(platformId, quality, url) {
+  function updateCover(platformId, fields) {
     const { covers: current, onChange: change } = latest.current;
     const existing = current.find(row => row.platform_id === platformId);
-    const next = { ...existing, platform_id: platformId, [quality]: url || null };
+    const next = { ...existing, platform_id: platformId, ...fields };
     const rows = existing ? current.map(row => row.platform_id === platformId ? next : row) : [...current, next];
     latest.current.covers = rows;
     change(JSON.stringify(rows));
   }
+  const setCover = (platformId, quality, url) => updateCover(platformId, { [quality]: url || null });
   const readyKeys = coverIds.flatMap(platformId => {
     const cover = covers.find(row => row.platform_id === platformId);
     return qualities.flatMap(([quality]) => {
@@ -96,6 +97,11 @@ export default function PlatformCovers({ value, onChange, selectedIds, platforms
             if (!current.high_quality) setCover(platformId, 'high_quality', result.high_quality);
           }} />
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={cover.show_in_portrait !== false} disabled={disabled || uploading}
+            onChange={event => updateCover(platformId, { show_in_portrait: event.target.checked })} />
+          نمایش در اسلاید کاور عمودی
+        </label>
         <div className="grid grid-cols-2 gap-3">{qualities.map(([quality, label]) => {
           const key = `platform-${platformId}-${quality}`;
           return <div key={quality} className="min-w-0 space-y-2">

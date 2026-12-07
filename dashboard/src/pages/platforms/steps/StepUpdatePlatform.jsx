@@ -87,7 +87,7 @@ export default function StepUpdatePlatform() {
         <StepIndicator currentStep={currentStep} totalSteps={steps.length} onStepClick={goToStep} completedSteps={completed} invalidSteps={invalid} />
         <fieldset disabled={isLoading} className="flex flex-col gap-y-4">
           <div hidden={currentStep !== 1}>
-            <PhotoStep control={control} />
+            <PhotoStep control={control} platform={record.data?.data} />
             <NameStep setValue={setValue} control={control} register={register} errors={errors} />
           </div>
           <div hidden={currentStep !== 2}><DetailsStep brands={brands} control={control} disabled={isLoading} register={register} errors={errors} getValues={getValues} id={id} parents={parents} /></div>

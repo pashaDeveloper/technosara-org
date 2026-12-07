@@ -6,7 +6,8 @@ import { asDescriptionHtml, descriptionFonts, descriptionFontSizes } from './gam
 
 const config = {
   language: { ui: 'fa', content: 'fa' },
-  toolbar: ['bold', 'italic', '|', 'fontFamily', 'fontSize', 'fontColor', '|', 'bulletedList', 'numberedList', '|', 'undo', 'redo'],
+  toolbar: ['bold', 'italic', '|', 'fontFamily', 'fontSize', 'fontColor', 'highlight', '|', 'alignment:right', 'alignment:left', '|', 'bulletedList', 'numberedList', '|', 'undo', 'redo'],
+  alignment: { options: ['right', 'left'] },
   fontFamily: { options: ['default', ...descriptionFonts] },
   fontSize: { options: ['default', ...descriptionFontSizes] },
 };

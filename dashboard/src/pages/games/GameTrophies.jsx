@@ -179,7 +179,10 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
   useEffect(() => { onPreviewChange?.(lists); }, [lists, onPreviewChange]);
   return <section className="min-w-0 space-y-4 border-t border-slate-200 pt-5 dark:border-slate-700">
     <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 font-semibold"><Trophy className="size-4 shrink-0" />تروفی‌ها و اچیومنت‌ها</h2>
-      <SendButton type="button" label="به‌روزرسانی" icon={FiRefreshCw} disabled={disabled || busy || isImporting} onClick={() => { status.refetch(); setReload(value => value + 1); }} />
+      <SendButton type="button" label="به‌روزرسانی" icon={FiRefreshCw} disabled={disabled || busy || isImporting} onClick={() => {
+        setReload(value => value + 1);
+        if (!status.isUninitialized) status.refetch();
+      }} />
     </div>
     <div className="space-y-2 text-sm">
       <label htmlFor="manual-trophy-number" className="block font-medium">شناسهٔ مجموعهٔ تروفی PS</label>
