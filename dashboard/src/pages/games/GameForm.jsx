@@ -531,8 +531,8 @@ export default function GameForm({ record, isLoading, onSubmit }) {
     <GameDlcImport onPreviewChange={setPreviewDlc} autoFetch={autoFetch && !persistence.recovering && (!storedResources.dlc?.length || !storedResources.dlc.some(item => item.provider === 'playstation') || (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedResources.dlc.some(item => item.provider === 'xbox')))} storedItems={storedResources.dlc || []} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
     <GameTrophies onPreviewChange={setPreviewTrophies} autoFetch={autoFetch && !persistence.recovering && (!storedResources.trophies?.length || resourceSourceSelected)} storedLists={storedResources.trophies || []} ref={trophies} gameId={savedId} title={watch('title')} apiStores={apiStores} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setTrophyBusy} disabled={busy} />
     <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={watch('title')} value={watch('missions')} disabled={busy || persistence.recovering}
-      onImport={missions => {
-        setValue('missionSource', { provider: 'mediawiki', listPage: 'Missions_in_Redemption_2' }, { shouldDirty: true });
+      alternateTitles={watch('alternate_titles')} missionSource={watch('missionSource')} onImport={(missions, missionSource) => {
+        setValue('missionSource', missionSource, { shouldDirty: true });
         setValue('missions', missions, { shouldDirty: true });
       }} />
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">

@@ -17,6 +17,15 @@ import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import "./game-detail.css";
 
+function missionImageUrl(value) {
+  if (typeof value !== 'string') return '';
+  if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead)\/images\//.test(value)) {
+    return (process.env.NEXT_PUBLIC_BASE_URL || '/api').replace(/\/$/, '') +
+      '/games/missions/source/image?url=' + encodeURIComponent(value);
+  }
+  return /^https:\/\/www\.powerpyx\.com\/wp-content\/uploads\//.test(value) ? value : '';
+}
+
 function SimilarGames({ games }) {
   const rail = useRef(null);
   if (!games?.length) return null;
@@ -173,8 +182,8 @@ export default function GameDetail() {
                         <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
                         <h3 className="font-semibold">{mission.title}</h3>
                         {mission.description && <p className="mt-1 text-sm leading-6">{mission.description}</p>}
-                        {typeof mission.imageUrl === 'string' && mission.imageUrl.startsWith('https://static.wikia.nocookie.net/') &&
-                          <img src={mission.imageUrl} alt={mission.title} loading="lazy" className="mt-2 max-h-40 max-w-full rounded-lg object-cover" />}
+                        {missionImageUrl(mission.imageUrl) &&
+                          <img src={missionImageUrl(mission.imageUrl)} alt={mission.title} loading="lazy" className="mt-2 max-h-40 max-w-full rounded-lg object-cover" />}
                       </li>)}
                     </ol>
                   </section>}
