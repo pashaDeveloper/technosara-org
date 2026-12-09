@@ -21,6 +21,9 @@ const api = nabApi.injectEndpoints({
     readMissionWikiImages: builder.mutation({
       query: body => ({ url: '/games/missions/source/wiki-images', method: 'POST', body }),
     }),
+    searchMissionWeb: builder.mutation({
+      query: title => ({ url: '/games/missions/source/search', params: { title } }),
+    }),
   }),
 });
 
@@ -123,6 +126,20 @@ function guideCandidates(html, titles) {
     }
   }
   return candidates;
+}
+
+function webGuideCandidates(xml) {
+  const feed = new DOMParser().parseFromString(xml, 'application/xml');
+  if (feed.querySelector('parsererror')) throw new Error('Invalid search feed');
+  return [...feed.querySelectorAll('channel > item')].flatMap(item => {
+    const title = item.querySelector('title')?.textContent.trim();
+    const href = item.querySelector('link')?.textContent.trim();
+    if (!title || !href || !URL.canParse(href)) return [];
+    const url = new URL(href);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return [];
+    const listPage = guideSlug(url.origin + url.pathname);
+    return [{ title, href: url.href, ...(listPage && { listPage }) }];
+  });
 }
 
 function readGuideList(html) {
@@ -242,6 +259,7 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
   const [read] = api.useReadMissionWikiMutation();
   const [readGuide] = api.useReadMissionGuideMutation();
   const [readWikiImages] = api.useReadMissionWikiImagesMutation();
+  const [searchWeb] = api.useSearchMissionWebMutation();
   const [translate] = useTranslateTextMutation();
   const [progress, setProgress] = useState('');
   const [suggestions, setSuggestions] = useState(null);
@@ -298,10 +316,16 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
     const queries = [...new Set([...names.slice(0, 3), ...titles.map(name => name.toLowerCase()), ...series])].slice(0, 6);
     setProgress('در حال جست‌وجوی عنوان‌های مشابه…');
     try {
-      const responses = await Promise.allSettled(queries.map(async query => {
-        const { data } = await readGuide({ title: query }).unwrap();
-        return guideCandidates(data, names);
-      }));
+      const responses = await Promise.allSettled([
+        ...queries.map(async query => {
+          const { data } = await readGuide({ title: query }).unwrap();
+          return guideCandidates(data, names);
+        }),
+        ...names.slice(0, 3).map(async name => {
+          const { data } = await searchWeb(name).unwrap();
+          return webGuideCandidates(data);
+        }),
+      ]);
       if (latestTitle.current !== title) return;
       const options = new Map(wikiSources.map(source => [source.game, { ...source, exact: true }]));
       let failed = false;
@@ -309,13 +333,14 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
         if (response.status === 'rejected') failed = true;
         else for (const option of response.value) {
           if (wikiSources.some(source => normalizedTitle(source.title) === normalizedTitle(option.title))) continue;
-          options.set(option.listPage, option);
+          const key = option.listPage || option.href;
+          if (!options.has(key)) options.set(key, option);
         }
       }
-      if (failed) toast.error('جست‌وجو در بعضی منابع کامل نشد. می‌توانید دوباره تلاش کنید.');
+      if (failed && !options.size) toast.error('جست‌وجو در بعضی منابع کامل نشد. می‌توانید دوباره تلاش کنید.');
       else if (!options.size) toast.error('در منابع جست‌وجوشده راهنمایی پیدا نشد. اگر لینک راهنمای PowerPyx را دارید، آن را وارد کنید.');
       if (options.size) {
-        setSuggestions({ title, options: [...options.values()].sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 10) });
+        setSuggestions({ title, options: [...options.values()].sort((a, b) => Number(Boolean(b.exact)) - Number(Boolean(a.exact))) });
       }
     } finally {
       setProgress('');
@@ -425,12 +450,16 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
     {suggestions && suggestions.title === title && <fieldset disabled={disabled || saving || Boolean(progress)} className="mt-4">
       <legend className="mb-2 text-sm font-medium">عنوان بازی را برای دریافت مراحل انتخاب کنید</legend>
       <ul className="flex flex-wrap gap-2">
-        {suggestions.options.map(option => <li key={option.game || option.listPage}>
-          <button type="button" onClick={() => importMissions(option)}
+        {suggestions.options.map(option => <li key={option.game || option.listPage || option.href}>
+          {option.listPage ? <button type="button" onClick={() => importMissions(option)}
             className="rounded-lg border border-slate-400 px-3 py-2 text-sm hover:border-emerald-600 disabled:opacity-50">
             <bdi>{option.title}</bdi>
             <span className="ms-2 text-xs text-slate-500">{option.game ? 'ویکی بازی' : 'PowerPyx'}</span>
-          </button>
+          </button> : <a href={option.href} target="_blank" rel="noreferrer"
+            className="inline-block rounded-lg border border-slate-400 px-3 py-2 text-sm hover:border-emerald-600">
+            <bdi>{option.title}</bdi>
+            <span className="ms-2 text-xs text-slate-500">{new URL(option.href).hostname}</span>
+          </a>}
         </li>)}
       </ul>
     </fieldset>}

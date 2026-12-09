@@ -16,6 +16,26 @@ const wikiImageGames = new Map([
 const guideOrigin = 'https://www.powerpyx.com';
 const admins = [verify, authorize('superAdmin', 'admin')];
 
+router.get('/search', ...admins, async (req, res, next) => {
+  const { title } = req.query;
+  if (typeof title !== 'string' || !title.trim() || title.length > 160) return res.sendStatus(400);
+  const url = new URL('https://www.bing.com/search');
+  url.search = new URLSearchParams({
+    q: `"${title.replaceAll('"', '').trim()}" (walkthrough OR "main quests" OR "story missions")`,
+    format: 'rss',
+  });
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+    if (!response.ok) throw new Error('Mission web search unavailable');
+    const data = await response.text();
+    if (!/<rss[\s>]/i.test(data)) throw new Error('Invalid mission web search response');
+    res.json({ data });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
+
 async function redDeadGalleryImage(page) {
   const slug = page.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   if (!slug) return null;
