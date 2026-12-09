@@ -19,11 +19,13 @@ import "./game-detail.css";
 
 function missionImageUrl(value) {
   if (typeof value !== 'string') return '';
-  if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead)\/images\//.test(value)) {
+  if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead|witcher)\/images\//.test(value)) {
     return (process.env.NEXT_PUBLIC_BASE_URL || '/api').replace(/\/$/, '') +
       '/games/missions/source/image?url=' + encodeURIComponent(value);
   }
-  return /^https:\/\/www\.powerpyx\.com\/wp-content\/uploads\//.test(value) ? value : '';
+  return /^https:\/\/www\.powerpyx\.com\/wp-content\/uploads\//.test(value) ||
+    /^https:\/\/outlawdb\.com\/i\/1920\/img\/rdr2\/mission\/[a-z0-9-]+\/1\.webp$/.test(value) ||
+    /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(value) ? value : '';
 }
 
 function SimilarGames({ games }) {

@@ -1,4 +1,5 @@
 const Game = require('../models/game.model');
+const { storeMissionImages } = require('./gameMissionImages.service');
 const fields = new Set(['missionSource', 'missions', 'status', 'release_date', 'official_website', 'developer_ids', 'publisher_ids', 'platform_ids', 'genre_ids', 'theme_ids', 'tags', 'game_mode_ids', 'game_series_ids', 'feature_ids', 'alternate_titles', 'short_description', 'description', 'storage_sizes', 'pc_requirements', 'platform_capabilities', 'capability_status', 'has_persian_subtitles', 'has_dubbing', 'has_game_pass', 'has_ps_plus', 'image', 'detail_banner', 'detail_banner_mirrored', 'detail_poster', 'detail_gif', 'screenshots', 'videos', 'gameplay', 'trailer', 'gameplay_videos', 'trailers', 'video_source_keys', 'micro_trailer', 'twitch_videos', 'platform_covers', 'cover_media_id', 'official_stores', 'console_api_stores', 'playstation_product_id', 'xbox_product_id', 'offers']);
 async function save(id, input) {
   const existing = await Game.findById(id);
@@ -24,8 +25,11 @@ async function save(id, input) {
   const candidate = new Game({ ...existing.toObject(), ...updates });
   const error = candidate.validateSync(Object.keys(updates));
   if (error) throw Object.assign(error, { status: 400 });
+  if (updates.missions !== undefined) {
+    updates.missions = await storeMissionImages(existing._id, candidate.toObject().missions);
+  }
   // Saving form progress must not finalize or publish an automatic draft.
   await Game.updateOne({ _id: id }, { $set: updates }, { runValidators: true });
-  return { saved: true };
+  return { saved: true, ...(updates.missions !== undefined && { missions: updates.missions }) };
 }
 module.exports = { save, fields };

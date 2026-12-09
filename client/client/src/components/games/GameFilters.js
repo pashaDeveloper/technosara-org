@@ -31,6 +31,10 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
     { key: "age", title: "رده سنی", options: options?.ages, query },
     { key: "capabilities", title: "حالت‌ها و قابلیت‌های بازی" },
   ];
+  const mobileGroups = [
+    ...groups,
+    { key: "platform", title: "پلتفرم", options: options?.platforms },
+  ];
 
 
   useEffect(() => {
@@ -50,7 +54,7 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
   }, [active]);
 
   const choose = (group, value) => onChange(group.key, value);
-  const selectedGroup = groups.find((group) => group.key === tab);
+  const selectedGroup = mobileGroups.find((group) => group.key === tab);
   const normalize = (value) => value.normalize("NFKC").replaceAll("ي", "ی").replaceAll("ك", "ک").toLowerCase();
   const visibleOptions = (selectedGroup.options || []).filter((item) => tab !== "developer" || normalize(item.title).includes(normalize(search.trim())));
   return (
@@ -95,15 +99,15 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
             <button type="button" aria-label="بستن فیلترها" onClick={() => setActive(null)} className="rounded-full bg-gray-100 p-2 hover:bg-gray-200"><HiOutlineX className="h-5 w-5" /></button>
           </header>
           <div role="tablist" aria-label="انواع فیلتر" className="flex shrink-0 gap-1 overflow-x-auto border-b px-4 pt-2 scrollbar-hide">
-            {groups.map((group) => (
+            {mobileGroups.map((group) => (
               <button key={group.key} id={`tab-${group.key}`} type="button" role="tab" aria-selected={tab === group.key} aria-controls={`panel-${group.key}`} tabIndex={tab === group.key ? 0 : -1}
                 onClick={() => setTab(group.key)} onKeyDown={(event) => {
                   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                   event.preventDefault();
-                  const index = groups.findIndex((item) => item.key === tab);
-                  const next = event.key === "Home" ? 0 : event.key === "End" ? groups.length - 1 : (index + (event.key === "ArrowLeft" ? 1 : -1) + groups.length) % groups.length;
-                  setTab(groups[next].key);
-                  document.getElementById(`tab-${groups[next].key}`)?.focus();
+                  const index = mobileGroups.findIndex((item) => item.key === tab);
+                  const next = event.key === "Home" ? 0 : event.key === "End" ? mobileGroups.length - 1 : (index + (event.key === "ArrowLeft" ? 1 : -1) + mobileGroups.length) % mobileGroups.length;
+                  setTab(mobileGroups[next].key);
+                  document.getElementById(`tab-${mobileGroups[next].key}`)?.focus();
                 }} className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-bold transition-colors ${tab === group.key ? "border-pink-600 text-pink-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
                 {group.title}{(group.key === "capabilities" ? capabilities.length > 0 : filter[group.key]) && <span aria-label="فیلتر فعال" className="h-1.5 w-1.5 rounded-full bg-pink-500" />}
               </button>
@@ -122,7 +126,8 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
                 {[{ id: "", title: "همه" }, ...visibleOptions].map((item) => {
                   const checked = (filter[tab] || "") === item.id;
                   return <button key={item.id} type="button" aria-pressed={checked} onClick={() => choose(selectedGroup, item.id)} className={`flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm transition-colors ${checked ? "border-pink-300 bg-pink-50 font-medium text-pink-700" : "border-gray-200 bg-white text-gray-600 hover:border-gray-400"}`}>
-                    {checked && <HiOutlineCheck aria-hidden="true" className="h-4 w-4" />}{item.title}
+                    {checked && <HiOutlineCheck aria-hidden="true" className="h-4 w-4" />}
+                    {tab === "platform" ? <bdi>{item.short_name?.trim() || item.title}</bdi> : item.title}
                   </button>;
                 })}
               </div>

@@ -4,6 +4,7 @@ const Game = require("../models/game.model");
 const { filterScreenshots } = require('../utils/gameScreenshots');
 const { alternateTitleValues, gameTitleSearch } = require('../utils/gameTitles');
 const { fillSimilarIds } = require('./gameSimilar.service');
+const { storeMissionImages } = require('./gameMissionImages.service');
 
 /* add new game */
 exports.addGame = async (req, res) => {
@@ -40,6 +41,10 @@ exports.addGame = async (req, res) => {
     });
 
     if (body.screenshots !== undefined) game.screenshots = await filterScreenshots(game.screenshots);
+    if (body.missions !== undefined) {
+      await game.validate();
+      game.missions = await storeMissionImages(game._id, game.toObject().missions);
+    }
     await game.save();
 
     res.status(201).json({
@@ -227,6 +232,9 @@ exports.updateGame = async (req, res) => {
 
   if (updatedGame.screenshots !== undefined) {
     updatedGame.screenshots = await filterScreenshots(updatedGame.screenshots, existingCapabilities?.screenshots);
+  }
+  if (updatedGame.missions !== undefined) {
+    updatedGame.missions = await storeMissionImages(existingCapabilities._id, updatedGame.missions);
   }
   const game = await Game.findByIdAndUpdate(req.params.id, updatedGame, { runValidators: true });
   if (!game) return res.status(404).json({ acknowledgement: false, message: 'بازی پیدا نشد' });

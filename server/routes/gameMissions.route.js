@@ -5,19 +5,85 @@ const authorize = require('../middleware/authorize.middleware');
 const wikiOrigins = new Map([
   ['red-dead-redemption-2', 'https://reddead.fandom.com'],
   ['ghost-of-tsushima', 'https://ghostfranchise.fandom.com'],
+  ['the-witcher-3', 'https://witcher.fandom.com'],
+]);
+const wikiImageGames = new Map([
+  ['reddead', 'red-dead-redemption-2'],
+  ['ghostoftsushima', 'ghost-of-tsushima'],
+  ['witcher', 'the-witcher-3'],
 ]);
 
 const guideOrigin = 'https://www.powerpyx.com';
 const admins = [verify, authorize('superAdmin', 'admin')];
 
+async function redDeadGalleryImage(page) {
+  const slug = page.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!slug) return null;
+  const url = `https://outlawdb.com/i/1920/img/rdr2/mission/${slug}/1.webp`;
+  try {
+    const response = await fetch(url, {
+      headers: { range: 'bytes=0-63' }, redirect: 'error', signal: AbortSignal.timeout(6000),
+    });
+    await response.body?.cancel();
+    return response.ok && /^image\/webp\b/i.test(response.headers.get('content-type') || '') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+router.post('/wiki-images', ...admins, async (req, res, next) => {
+  const { game, pages } = req.body || {};
+  const origin = wikiOrigins.get(game);
+  if (!origin || !Array.isArray(pages) || !pages.length || pages.length > 50 ||
+      pages.some(page => typeof page !== 'string' || !page.trim() || page.length > 200 || page.includes('|'))) {
+    return res.sendStatus(400);
+  }
+  const url = new URL('/api.php', origin);
+  url.search = new URLSearchParams({
+    action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '640', pilicense: 'any',
+    titles: pages.join('|'), redirects: '1', format: 'json', formatversion: '2',
+  });
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000), redirect: 'error' });
+    if (!response.ok) throw new Error('Mission wiki unavailable');
+    const { query } = await response.json();
+    if (!Array.isArray(query?.pages)) throw new Error('Invalid mission wiki image response');
+    const aliases = new Map([...(query.normalized || []), ...(query.redirects || [])].map(({ from, to }) => [from, to]));
+    const imagePath = '/' + [...wikiImageGames].find(([, source]) => source === game)[0] + '/images/';
+    const images = new Map(query.pages.map(page => [page.title, page.thumbnail?.source]));
+    const data = new Map(pages.flatMap(page => {
+      const normalized = aliases.get(page) || page;
+      const source = images.get(aliases.get(normalized) || normalized);
+      if (!source || !URL.canParse(source)) return [];
+      const image = new URL(source);
+      return image.origin === 'https://static.wikia.nocookie.net' && image.pathname.startsWith(imagePath)
+        ? [[page, image.href]] : [];
+    }));
+    if (game === 'red-dead-redemption-2') {
+      const missing = [...new Set(pages)].filter(page => !data.has(page));
+      for (let index = 0; index < missing.length; index += 5) {
+        await Promise.all(missing.slice(index, index + 5).map(async page => {
+          const image = await redDeadGalleryImage(page);
+          if (image) data.set(page, image);
+        }));
+      }
+    }
+    res.json({ data: Object.fromEntries(data) });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
+
 router.get('/image', async (req, res) => {
   const { url } = req.query;
   const match = typeof url === 'string' && url.length <= 1000 &&
-    url.match(/^https:\/\/static\.wikia\.nocookie\.net\/(ghostoftsushima|reddead)\/images\//);
+    url.match(/^https:\/\/static\.wikia\.nocookie\.net\/([a-z]+)\/images\//);
   if (!match) return res.sendStatus(400);
   const upstream = new URL(url);
   if (!upstream.pathname.startsWith('/' + match[1] + '/images/')) return res.sendStatus(400);
-  const referer = match[1] === 'reddead' ? wikiOrigins.get('red-dead-redemption-2') : wikiOrigins.get('ghost-of-tsushima');
+  const referer = wikiOrigins.get(wikiImageGames.get(match[1]));
+  if (!referer) return res.sendStatus(400);
   try {
     const response = await fetch(upstream, {
       headers: { referer: referer + '/' }, redirect: 'error', signal: AbortSignal.timeout(10000),
