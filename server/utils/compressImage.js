@@ -30,12 +30,23 @@ async function encodeDetailBanner(image, quality, original, originalBytes) {
   return best || bestBelow;
 }
 
-async function compressImage(buffer, settings, animated = false, preservePreviewDimensions = false, maxBytes = MAX_BYTES, detailBanner = false) {
+const originalTypes = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+
+async function validateImage(buffer, animated, maxBytes = MAX_BYTES) {
   if (buffer.length > maxBytes) throw Object.assign(new Error(`Image exceeds ${maxBytes / (1024 * 1024)} MB`), { status: 400 });
   try {
     const image = sharp(buffer, { animated, limitInputPixels: 25000000 });
     const meta = await image.metadata();
     if (animated ? !['gif', 'webp'].includes(meta.format) || (meta.pages || 1) > 150 : !['png', 'jpeg', 'webp'].includes(meta.format) || (meta.pages || 1) > 1) throw new Error('Unsupported image');
+    return { image, meta, contentType: originalTypes[meta.format] };
+  } catch {
+    throw Object.assign(new Error(animated ? 'Invalid GIF/WebP (maximum 150 frames)' : 'Image must be a valid PNG, JPEG or WebP'), { status: 400 });
+  }
+}
+
+async function compressImage(buffer, settings, animated = false, preservePreviewDimensions = false, maxBytes = MAX_BYTES, detailBanner = false) {
+  const { image, meta } = await validateImage(buffer, animated, maxBytes);
+  try {
     // Keep the original detail artwork dimensions within WebP's format limit.
     const dimension = detailBanner ? 16383 : settings.maxDimension;
     const resize = { width: dimension, height: dimension, fit: 'inside', withoutEnlargement: true };
@@ -59,3 +70,4 @@ async function compressImage(buffer, settings, animated = false, preservePreview
   }
 }
 module.exports = compressImage;
+module.exports.validateImage = validateImage;

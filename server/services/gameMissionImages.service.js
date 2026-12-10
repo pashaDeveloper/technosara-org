@@ -25,18 +25,18 @@ function imageSource(value) {
   return null;
 }
 
-async function download({ url, headers }) {
+async function download({ url, headers }, maxBytes = 5 * 1024 * 1024) {
   const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
   const type = response.headers.get('content-type')?.split(';')[0];
   if (!response.ok || !response.body || !/^image\/(?:webp|png|jpeg|gif|avif)$/i.test(type || '')) {
     await response.body?.cancel();
-    throw new Error('Invalid mission image response');
+    throw new Error('Invalid image response');
   }
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
     bytes += chunk.length;
-    if (bytes > 5 * 1024 * 1024) throw new Error('Mission image exceeds 5 MB');
+    if (bytes > maxBytes) throw new Error('Image exceeds the download limit');
     chunks.push(chunk);
   }
   return { buffer: Buffer.concat(chunks), type };
@@ -72,4 +72,4 @@ async function storeMissionImages(gameId, missions) {
   return result;
 }
 
-module.exports = { storeMissionImages };
+module.exports = { storeMissionImages, download };

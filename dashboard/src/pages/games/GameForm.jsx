@@ -1,4 +1,6 @@
 import GameMissions from './GameMissions';
+import GameProtagonists from './GameProtagonists';
+import GameDownloadLinks from './GameDownloadLinks';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
@@ -311,7 +313,7 @@ export default function GameForm({ record, isLoading, onSubmit }) {
           if (['offers','official_stores','twitch_videos'].includes(field.key)) return parsed.every(item => item && validUrl(item.url)) || 'لینک معتبر برای هر مورد وارد کنید.';
           return parsed.every(item => item && typeof item.name === 'string' && item.name.trim() && typeof item.value === 'string' && item.value.trim()) || 'نام و شناسهٔ هر مورد را وارد کنید.';
         } catch { return 'اطلاعات معتبر وارد کنید.'; }
-      } }} render={({ field: input, fieldState }) => <div><ProviderField key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pendingUpload} gameTitle={watch('title')} selectedXboxUrl={selectedXboxUrl} disabled={busy} onBusyChange={setCoverUploading} stores={stores} platforms={platforms} name={field.key} label={field.label} value={input.value} onChange={input.onChange} />{fieldState.error && <p role="alert" className="text-sm text-red-500">{fieldState.error.message}</p>}</div>} />;
+      } }} render={({ field: input, fieldState }) => <div><ProviderField key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pendingUpload} gameTitle={watch('title')} selectedXboxUrl={selectedXboxUrl || officialProductUrl('xbox')} disabled={busy} onBusyChange={setCoverUploading} stores={stores} platforms={platforms} name={field.key} label={field.label} value={input.value} onChange={input.onChange} />{fieldState.error && <p role="alert" className="text-sm text-red-500">{fieldState.error.message}</p>}</div>} />;
     if (field.type === 'date') return <Controller key={field.key} name={field.key} control={control}
       rules={{ validate: value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Boolean(parseInputDate(value))) || 'تاریخ معتبر وارد کنید' }}
       render={({ field: input, fieldState }) => <GregorianDatePicker
@@ -431,13 +433,21 @@ export default function GameForm({ record, isLoading, onSubmit }) {
             validate: value => {
               if (field.type === 'number') return value === '' || (Number.isFinite(Number(value)) && Number(value) > 0) || "خطا در پردازش اطلاعات";
               if (field.required && !value?.trim()) return `${field.label} الزامی است`;
+              if (field.key.endsWith('_download_links') && value) {
+                const valid = value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).every(link => {
+                  if (!URL.canParse(link)) return false;
+                  const url = new URL(link);
+                  return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
+                });
+                if (!valid) return 'در هر خط یک نشانی HTTP یا HTTPS معتبر وارد کنید.';
+              }
               if (field.type === 'url' && value) {
                 try { const url = new URL(value); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return 'نشانی معتبر وارد کنید.'; }
                 catch { return 'نشانی معتبر وارد کنید.'; }
               }
               return true;
             },
-            maxLength: { value: field.key === 'slug' ? 100 : 500, message: 'متن بیش از حد طولانی است' },
+            maxLength: { value: field.key.endsWith('_download_links') ? 16000 : field.key === 'slug' ? 100 : 500, message: 'متن بیش از حد طولانی است' },
             ...(field.key === 'slug' ? { pattern: { value: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: 'کد را با حروف کوچک انگلیسی، عدد و خط تیره وارد کنید.' } } : {}),
           })} />}
         {errors[field.key] && <span role="alert" className="text-sm text-red-500">{errors[field.key].message}</span>}
@@ -521,7 +531,16 @@ export default function GameForm({ record, isLoading, onSubmit }) {
           const fullWidth = ['textarea', 'json', 'list'].includes(field.type) || ['official_website', 'cover_media_id', 'image'].includes(key);
           return <div key={key} className={`min-w-0 ${fullWidth ? 'sm:col-span-2' : ''}`}>{renderField(field)}</div>;
         })}</div>
-        {item.fields.includes('platform_ids') && <div className="mt-5"><Controller name="platform_covers" control={control} render={({ field: input }) => <PlatformCovers key={lookup.game?.id || savedId || "new"} onPendingChange={pendingUpload} value={input.value} onChange={input.onChange} selectedIds={watch('platform_ids') || []} platforms={platforms} media={media} disabled={busy} onUploading={setCoverUploading} title={watch('title')} xboxUrl={selectedXboxUrl || officialProductUrl('xbox')} exactXbox={Boolean(selectedXboxUrl)} />} /><Controller name="storage_sizes" control={control} render={({ field: input }) => <GameStorage requirements={watch('pc_requirements')} onRequirementsChange={value => setValue('pc_requirements', value, { shouldDirty: true })} autoFetch={autoFetch} ready={!isLoading && !persistence.recovering && !translating && !lookup.loadingDetails} onBusyChange={setStorageLoading} value={input.value} onChange={input.onChange} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} selectedIds={watch('platform_ids') || []} platforms={platforms} disabled={busy} />} /></div>}
+        {item.fields.includes('platform_ids') && <div className="mt-5"><Controller name="platform_covers" control={control} render={({ field: input }) => <PlatformCovers key={lookup.game?.id || savedId || "new"} onPendingChange={pendingUpload} value={input.value} onChange={input.onChange} selectedIds={watch('platform_ids') || []} platforms={platforms} media={media} disabled={busy} onUploading={setCoverUploading} title={watch('title')} xboxUrl={selectedXboxUrl || officialProductUrl('xbox')} exactXbox={Boolean(selectedXboxUrl)} />} /><Controller name="storage_sizes" control={control} render={({ field: input }) => <GameStorage downloads={watch('download_links')} requirements={watch('pc_requirements')} onRequirementsChange={value => setValue('pc_requirements', value, { shouldDirty: true })} autoFetch={autoFetch} ready={!isLoading && !persistence.recovering && !translating && !lookup.loadingDetails} onBusyChange={setStorageLoading} value={input.value} onChange={input.onChange} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} selectedIds={watch('platform_ids') || []} platforms={platforms} disabled={busy} />} />
+          <div className="mt-4 space-y-3">
+            <Controller name="download_links" control={control} render={({ field }) => (
+              <GameDownloadLinks key={savedId || 'new'} title={watch('title')} value={field.value} onChange={field.onChange}
+                savedLinks={persistence.savedDownloadLinks}
+                saveDownloads={savedId ? persistence.saveDownloads : undefined} productId={watch('xbox_product_id')} ready={!busy && !persistence.recovering}
+                selectedIds={watch('platform_ids') || []} platforms={platforms.data?.data || []} />
+            )} />
+          </div>
+        </div>}
       </section>)}
     </fieldset>
     <Controller name="similar_ids" control={control} render={({ field }) => (
@@ -530,11 +549,15 @@ export default function GameForm({ record, isLoading, onSubmit }) {
     <GameCapabilities officialStores={resourceStores} offers={resourceOffers} autoFetch={autoFetch && !persistence.recovering} control={control} getValues={getValues} setValue={setValue} watch={watch} providerGame={lookup.game} storedGame={storedGame} modes={modes} platforms={platforms} disabled={busy} onBusyChange={setCapabilityLoading} />
     <GameDlcImport onPreviewChange={setPreviewDlc} autoFetch={autoFetch && !persistence.recovering && (!storedResources.dlc?.length || !storedResources.dlc.some(item => item.provider === 'playstation') || (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedResources.dlc.some(item => item.provider === 'xbox')))} storedItems={storedResources.dlc || []} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
     <GameTrophies onPreviewChange={setPreviewTrophies} autoFetch={autoFetch && !persistence.recovering && (!storedResources.trophies?.length || resourceSourceSelected)} storedLists={storedResources.trophies || []} ref={trophies} gameId={savedId} title={watch('title')} apiStores={apiStores} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setTrophyBusy} disabled={busy} />
+    <div className="space-y-2">
     <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={watch('title')} value={watch('missions')} disabled={busy || persistence.recovering}
       alternateTitles={watch('alternate_titles')} missionSource={watch('missionSource')} onImport={(missions, missionSource) => {
         setValue('missionSource', missionSource, { shouldDirty: true });
         setValue('missions', missions, { shouldDirty: true });
       }} />
+    <GameProtagonists gameId={savedId} title={watch('title')} alternateTitles={watch('alternate_titles')} value={watch('protagonists')}
+      disabled={busy || persistence.recovering} onImport={value => setValue('protagonists', value, { shouldDirty: true })} />
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
       <fieldset disabled={busy || dlcBusy}><SendButton isLoading={isLoading || dlcBusy} /></fieldset>
       <Link to={'/games' + listQuery} className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"><FiX aria-hidden="true" className="size-6 shrink-0" />انصراف</Link>

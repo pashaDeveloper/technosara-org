@@ -132,16 +132,17 @@ export default function UploadSettings({ embedded = false }) {
   function change(key, value) { setMessage(''); setSettings(current => ({ ...current, [key]: value })); }
   async function save() {
     setSaving(true); setError(''); setMessage('');
-    try { await request('', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }); setMessage('تنظیمات برای همه آپلودهای بعدی ذخیره شد.'); }
+    try { await request('', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }); setMessage('تنظیمات ذخیره شد.'); }
     catch (error) { setError(error.message); } finally { setSaving(false); }
   }
   return <section dir="rtl" className={`space-y-5 text-slate-800 dark:text-slate-100 ${embedded ? 'pt-5' : 'mt-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900'}`}>
     {!embedded && <h2 className="text-lg font-bold">تنظیمات آپلود رسانه</h2>}{error && <p role="alert" className="text-red-600">{error}</p>}
     {settings && <>
+      <p className="text-sm">فشرده‌سازی خودکار تصاویر غیرفعال است. تنظیمات تصویر فقط روی نمونهٔ آزمایشی این صفحه اعمال می‌شوند.</p>
       <ImageComparison group="image" settings={settings} onChange={change} disabled={saving} />
       <ImageComparison group="preview" settings={settings} onChange={change} disabled={saving} />
       <section aria-label="فشرده‌سازی ویدئو" className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><h3 className="text-sm font-semibold">فشرده‌سازی ویدئو</h3><SettingRows group="video" settings={settings} onChange={change} disabled={saving} /></section>
-      <button type="button" disabled={saving} onClick={save} className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات برای همه آپلودها'}</button>
+      <button type="button" disabled={saving} onClick={save} className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
       {message && <p role="status" className="text-sm text-green-600">{message}</p>}
     </>}
   </section>;

@@ -52,7 +52,7 @@ test('people: independent profiles, validation, search, updates and soft deletio
   const loaded = (await request(`/people/${id}`)).body.data;
   for (const [key, value] of Object.entries(profile)) if (key !== 'photo') assert.deepEqual(loaded[key], value, key);
   assert.match(loaded.photo, /^https:\/\/arvan.example.com\/person\//);
-  assert.match(loaded.preview_url, /preview-64.webp$/);
+  assert.equal(loaded.preview_url, '');
   assert.equal((await request('/people?search=Example')).body.total, 1);
   assert.equal((await request('/people?search=' + encodeURIComponent('شخص آزمایشی'))).body.total, 1);
   assert.equal(Object.hasOwn(loaded, 'english_name'), false);

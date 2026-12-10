@@ -17,6 +17,8 @@ import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import "./game-detail.css";
 
+const characterRoles = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
+
 function missionImageUrl(value) {
   if (typeof value !== 'string') return '';
   if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead|witcher)\/images\//.test(value)) {
@@ -24,6 +26,7 @@ function missionImageUrl(value) {
       '/games/missions/source/image?url=' + encodeURIComponent(value);
   }
   return /^https:\/\/www\.powerpyx\.com\/wp-content\/uploads\//.test(value) ||
+    /^https:\/\/gta\.wiki\/images\//.test(value) ||
     /^https:\/\/outlawdb\.com\/i\/1920\/img\/rdr2\/mission\/[a-z0-9-]+\/1\.webp$/.test(value) ||
     /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(value) ? value : '';
 }
@@ -177,17 +180,32 @@ export default function GameDetail() {
               <section className="edge-main edge-game-introduction">
                 <GameDescription game={game}>
                   <SimilarGames games={game.similar_games} />
-                  {game.missions?.length > 0 && <section className="my-6" aria-label="مراحل داستانی">
+                  {game.missions?.length > 0 && <section className="mt-4 mb-2" aria-label="مراحل داستانی">
                     <h2 className="mb-3 text-base font-semibold">مراحل داستانی</h2>
-                    <ol className="edge-mission-timeline ms-3">
-                      {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="relative pb-6 ps-6 last:pb-0">
-                        <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
-                        <h3 className="font-semibold">{mission.title}</h3>
-                        {mission.description && <p className="mt-1 text-sm leading-6">{mission.description}</p>}
+                    <ol className="space-y-2">
+                      {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="flex h-36 items-start gap-3 rounded-[10px] border border-red-300 bg-red-50 px-4 py-2.5 dark:border-red-800 dark:bg-red-950">
                         {missionImageUrl(mission.imageUrl) &&
-                          <img src={missionImageUrl(mission.imageUrl)} alt={mission.title} loading="lazy" className="mt-2 max-h-40 max-w-full rounded-lg object-cover" />}
+                          <img src={missionImageUrl(mission.imageUrl)} alt={`تصویر مرحلهٔ ${mission.title || mission.order || "داستانی"} از بازی ${game.title}`} loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" />}
+                        <div className="flex h-full min-w-0 flex-col">
+                          <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
+                          <h3 className="line-clamp-2 shrink-0 font-semibold"><bdi>{mission.title}</bdi></h3>
+                          {mission.description && <p dir="auto" tabIndex={0} aria-label={mission.title} className="mt-1 min-h-0 overflow-y-auto whitespace-pre-line text-sm leading-6">{mission.description}</p>}
+                        </div>
                       </li>)}
                     </ol>
+                  </section>}
+                  {game.protagonists?.length > 0 && <section className="mt-2 mb-4" aria-label="شخصیت‌های بازی">
+                    <h2 className="mb-3 text-base font-semibold">شخصیت‌های بازی</h2>
+                    <ul className="space-y-2">
+                      {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5 dark:border-blue-800 dark:bg-blue-950">
+                        {character.imageUrl && <img src={character.imageUrl} alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" className="h-12 w-12 rounded-lg object-cover" />}
+                        <div>
+                          <bdi>{character.name}</bdi>
+                          <p className="text-xs text-[var(--ink-3)]">{characterRoles[character.role || 'protagonist']}</p>
+                          {(character.description_fa || character.description) && <p dir="auto" className="mt-1 break-words text-sm leading-6">{character.description_fa || character.description}</p>}
+                        </div>
+                      </li>)}
+                    </ul>
                   </section>}
                   <div className="edge-game-feedback">
                     <GameRatings rating={game.rating} />

@@ -334,14 +334,15 @@ const ImageEditorModal = ({
     };
   };
 
-  const createOutputBlob = (callback, outputQuality = quality) => {
+  const createOutputBlob = (callback, outputQuality = quality, format = "image/webp") => {
     const image = imageRef.current;
     if (!image || !imageBox.width || !imageBox.height) return;
 
     const selection = appliedCrop || { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
     const canvas = document.createElement("canvas");
-    const canvasWidth = Math.max(1, Math.round(outputSize.width));
-    const canvasHeight = Math.max(1, Math.round(outputSize.height));
+    const dimensions = format === "image/png" ? selection : outputSize;
+    const canvasWidth = Math.max(1, Math.round(dimensions.width));
+    const canvasHeight = Math.max(1, Math.round(dimensions.height));
     const sideways = rotation % 180 !== 0;
     canvas.width = sideways ? canvasHeight : canvasWidth;
     canvas.height = sideways ? canvasWidth : canvasHeight;
@@ -367,7 +368,7 @@ const ImageEditorModal = ({
       canvasHeight
     );
 
-    canvas.toBlob(callback, "image/webp", outputQuality / 100);
+    canvas.toBlob(callback, format, outputQuality / 100);
   };
 
   useEffect(() => {
@@ -399,12 +400,12 @@ const ImageEditorModal = ({
     createOutputBlob((blob) => {
       if (!blob) return;
       const name = (file?.name || "image").replace(/\.[^.]+$/, "");
-      const croppedFile = new File([blob], `crop-${outputSize.width}x${outputSize.height}-${name}.webp`, {
-        type: "image/webp",
+      const croppedFile = new File([blob], `crop-${name}.png`, {
+        type: "image/png",
         lastModified: Date.now(),
       });
       onApply(croppedFile, URL.createObjectURL(blob));
-    });
+    }, 100, "image/png");
   };
 
   const resetEdits = () => {
@@ -767,6 +768,9 @@ const ImageEditorModal = ({
 
             <span className="mx-1 h-8 w-px bg-gray-200" />
 
+            <button type="button" className="rounded-lg border border-gray-200 px-3 py-2 text-sm" onClick={() => onApply(file)}>
+              استفاده از تصویر اصلی
+            </button>
             <button
               aria-label="ذخیره"
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-red-500 text-white transition hover:bg-red-400"

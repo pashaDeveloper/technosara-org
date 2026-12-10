@@ -26,6 +26,8 @@ export default function DlcCards({ items, results, coverChecks, onCoverCheck, co
     const uploaded = Boolean(result?.uploaded && coverState === 'loaded');
     const complete = result?.state === 'done' && uploaded;
     const title = result?.title || item.title;
+    const downloads = result?.download_links || item.download_links ||
+      item.psxhub?.links.map(link => ({ ...link, platform: item.psxhub.platform, region: item.psxhub.region, kind: 'dlc' }));
     return <li key={key} className={`w-[23rem] max-w-[85vw] shrink-0 space-y-3 rounded-xl border-r-4 p-4 ${item.provider === 'xbox' ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950' : 'border-blue-400 bg-blue-50 dark:bg-blue-950'}`}>
       <p role="status" className={`text-xs ${complete ? 'text-green-700' : 'text-amber-700'}`}>
         {complete ? '✓ ثبت، ترجمه و آپلود کامل' : result?.state === 'loading' ? 'در حال تکمیل…' : `ثبت ${result?.registered ? '✓' : '○'} · ترجمه ${result?.translated ? '✓' : '○'} · ${!image ? 'کاور موجود نیست' : coverState === 'error' ? 'کاور بارگیری نشد' : uploaded ? 'آپلود تصاویر ✓' : result?.uploaded || coverState === 'loading' ? 'در حال بررسی کاور…' : 'آپلود تصاویر ○'}`}
@@ -38,8 +40,14 @@ export default function DlcCards({ items, results, coverChecks, onCoverCheck, co
       <div className="min-w-0 space-y-3">
         <h3 dir="auto" className="text-sm font-semibold leading-6 text-slate-900 dark:text-slate-100"><a href={item.url} target="_blank" rel="noreferrer">{title}</a></h3>
         <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400"><bdi>{dlcPrice(result?.price)}</bdi></p>
+        {downloads?.length > 0 && <ul className="max-h-48 space-y-2 overflow-y-auto">
+          {downloads.map(row => <li key={row.url} className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-800">
+            <DownloadBadges row={row} />
+          </li>)}
+        </ul>}
         {result?.state === 'error' && <p role="alert" className="text-xs text-red-600">{result.message}</p>}
       </div>
     </li>;
   })}</ul>;
 }
+import DownloadBadges from './DownloadBadges';

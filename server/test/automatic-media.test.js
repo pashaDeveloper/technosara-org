@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const service = require('../services/automaticMedia.service');
 const storage = require('../utils/imageUpload');
-const settings = require('../services/uploadSettings.service');
+
 const remote = require('../services/remoteImage.service');
 const translation = require('../services/translation.service');
 async function fixtures(t) {
   const buffer = await sharp({ create: { width: 100, height: 100, channels: 3, background: '#b3478d' } }).png().toBuffer();
   const files = new Map(), calls = [];
-  t.mock.method(settings, 'read', async () => ({ ...settings.defaults, previewSize: 32 }));
+
   t.mock.method(storage, 'gameMediaProvider', () => 'arvan');
   t.mock.method(remote, 'download', async () => ({ buffer }));
   t.mock.method(translation, 'translatePersian', async text => ({ translation: `ترجمه فارسی ${text}` }));
@@ -17,11 +17,11 @@ async function fixtures(t) {
     async put(key, body) { calls.push(key); files.set(key, body); return { key, url: `https://fixture.arvanstorage.ir/test/${key}` }; },
     async remove(key) { files.delete(key); },
   } }));
-  return { files, calls };
+  return { files, calls, buffer };
 }
 function document(values) { return { ...values, snapshots: [], async save() { this.snapshots.push({ name_en: this.name_en, description_en: this.description_en, icon_url: this.icon_url }); return this; } }; }
-test('trophy stores English first, persists Persian separately, and names icon and preview after trophy', async t => {
-  const { files, calls } = await fixtures(t);
+test('trophy stores English first, persists Persian separately, and uploads the original icon', async t => {
+  const { files, calls, buffer } = await fixtures(t);
   const doc = document({ name: 'Master Hunter', description: 'Win 10 matches', locked_description: 'Keep playing', icon_url: 'https://example.com/trophy.png' });
   await service.enrich(doc, { title: 'Halo Infinite' }, 'trophy');
   assert.equal(doc.name, 'Master Hunter'); assert.equal(doc.name_en, 'Master Hunter'); assert.ok(doc.name_fa.includes('فارسی'));
@@ -29,8 +29,9 @@ test('trophy stores English first, persists Persian separately, and names icon a
   assert.equal(doc.locked_description_en, 'Keep playing'); assert.ok(doc.locked_description_fa);
   assert.equal(doc.snapshots[0].icon_url, 'https://example.com/trophy.png'); assert.equal(doc.snapshots[0].name_en, 'Master Hunter');
   assert.match(doc.icon_url, /game\/halo-infinite\/trophy\/master-hunter\/master-hunter-/);
-  assert.equal((await sharp(files.get(doc.image_storage.arvan.preview.key)).metadata()).width, 32);
-  await service.enrich(doc, { title: 'Halo Infinite' }, 'trophy'); assert.equal(calls.length, 2);
+  assert.deepEqual(files.get(doc.image_storage.arvan.image.key), buffer);
+  assert.equal(doc.image_storage.arvan.preview, undefined);
+  await service.enrich(doc, { title: 'Halo Infinite' }, 'trophy'); assert.equal(calls.length, 1);
 });
 test('DLC cover and every screenshot upload automatically in named DLC folders', async t => {
   const { calls } = await fixtures(t);
@@ -39,9 +40,9 @@ test('DLC cover and every screenshot upload automatically in named DLC folders',
   assert.equal(doc.title_en, 'Phantom Liberty'); assert.ok(doc.title_fa); assert.equal(doc.description_en, 'Expansion story'); assert.ok(doc.description_fa);
   assert.match(doc.image, /game\/cyberpunk-2077\/dlc\/phantom-liberty\/phantom-liberty-/);
   assert.match(doc.screenshots[0], /dlc\/phantom-liberty\/screenshot-phantom-liberty-/);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 2);
   doc.description = 'Manual editorial description';
-  await service.enrich(doc, { title: 'Cyberpunk 2077' }, 'dlc'); assert.equal(calls.length, 4); assert.equal(doc.description, 'Manual editorial description');
+  await service.enrich(doc, { title: 'Cyberpunk 2077' }, 'dlc'); assert.equal(calls.length, 2); assert.equal(doc.description, 'Manual editorial description');
 });
 test('translation failure preserves English and successful cloud images for retry', async t => {
   const { calls } = await fixtures(t);
@@ -51,7 +52,7 @@ test('translation failure preserves English and successful cloud images for retr
   assert.equal(doc.description_en, 'English preserved'); assert.ok(doc.import_errors.includes('translation:description'));
   assert.match(doc.icon_url, /fixture.arvanstorage.ir/);
   translation.translatePersian.mock.mockImplementation(async () => ({ translation: 'فارسی' }));
-  await service.enrich(doc, { title: 'Game' }, 'trophy'); assert.equal(calls.length, 2); assert.equal(doc.description_fa, 'فارسی'); assert.deepEqual(doc.import_errors, []);
+  await service.enrich(doc, { title: 'Game' }, 'trophy'); assert.equal(calls.length, 1); assert.equal(doc.description_fa, 'فارسی'); assert.deepEqual(doc.import_errors, []);
 });
 test('database failure removes new cloud copies without dropping original URL', async t => {
   const { files } = await fixtures(t);
@@ -73,5 +74,5 @@ test('Xbox trophy icons can exceed the standard download and compression limit',
   await service.saveImage(xbox, game, 'trophy', 'Xbox Trophy', 'icon_url', 'source_icon_url');
   const other = document({ icon_url: 'https://example.com/icon.png' });
   await assert.rejects(service.saveImage(other, game, 'trophy', 'Other Trophy', 'icon_url', 'source_icon_url'), /Download limit exceeded/);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
 });

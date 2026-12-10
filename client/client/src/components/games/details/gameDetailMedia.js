@@ -27,22 +27,7 @@ export function gameImage(value, fallback) {
     ? embedded
     : [value?.thumbnail, value?.thumbnail_url, value?.preview, value?.preview_url, value?.low_res, fallback]
       .map(imageUrl).find((url) => url && url !== src);
-  if (preview || !src) return { src, preview };
-
-  const url = new URL(src, "https://example.invalid");
-  if (url.hostname === "res.cloudinary.com" && url.pathname.includes("/image/upload/")) {
-    url.pathname = url.pathname.replace("/image/upload/", "/image/upload/w_48,q_auto:low/");
-    return { src, preview: url.href };
-  }
-  if (src.startsWith("/") || (url.protocol === "https:" && (
-    (url.hostname === "img.gamebrain.co" && url.pathname.startsWith("/games/")) ||
-    (url.hostname === "image.api.playstation.com" && url.pathname.startsWith("/vulcan/")) ||
-    (url.hostname === "store-images.s-microsoft.com" && url.pathname.startsWith("/image/")) ||
-    (url.hostname === "cdn.akamai.steamstatic.com" && url.pathname.startsWith("/steam/apps/"))
-  ))) {
-    return { src, preview: `/_next/image?url=${encodeURIComponent(src)}&w=48&q=75` };
-  }
-  return { src };
+  return { src, preview };
 }
 
 export const formatNumber = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });

@@ -7,12 +7,14 @@ import { isStoredMedia } from './mediaUploadUtils';
 import { useFetchCardCoverSourceMutation } from './StoreCoverPicker';
 
 export default function ScreenshotGallery({ value, onChange, gameTitle, selectedXboxUrl, disabled, onBusyChange, onPendingChange }) {
-  const [fetchMedia, { isLoading: fetchingXbox }] = useFetchCardCoverSourceMutation();
-  const xboxRequest = useRef(null);
+  const [fetchMedia, { isLoading: fetchingMedia }] = useFetchCardCoverSourceMutation();
+  const mediaRequest = useRef(null);
+  const attempted = useRef('');
   useEffect(() => () => {
-    xboxRequest.current?.abort();
-    xboxRequest.current = null;
-  }, [selectedXboxUrl]);
+    mediaRequest.current?.abort();
+    mediaRequest.current = null;
+    attempted.current = '';
+  }, [gameTitle, selectedXboxUrl]);
   const rows = useRef([]), counter = useRef(0), assets = useRef(new Map()), batch = useRef(false), active = useRef(new Set());
   const latest = useRef(); latest.current = { onChange, onBusyChange };
   const [batching, setBatching] = useState(false), [completed, setCompleted] = useState(0);
@@ -21,24 +23,34 @@ export default function ScreenshotGallery({ value, onChange, gameTitle, selected
   if (!Array.isArray(input)) input = [];
   if (JSON.stringify(rows.current.map(row => row.url)) !== JSON.stringify(input)) rows.current = input.map(url => rows.current.find(row => row.url === url) || { id: ++counter.current, url });
   function update(next) { rows.current = next; latest.current.onChange(JSON.stringify(next.map(row => row.url))); }
-  async function loadXboxScreenshots() {
-    if (!selectedXboxUrl || xboxRequest.current) return;
-    const request = fetchMedia({ provider: 'xbox', url: selectedXboxUrl, media: 'screenshots' });
-    xboxRequest.current = request;
+  async function loadScreenshots(provider, automatic = false) {
+    if (mediaRequest.current || (provider === 'xbox' ? !selectedXboxUrl : !gameTitle?.trim())) return;
+    const request = fetchMedia({ provider, ...(provider === 'xbox' ? { url: selectedXboxUrl } : { title: gameTitle }), media: 'screenshots' });
+    mediaRequest.current = request;
     try {
       const { data } = await request.unwrap();
-      if (xboxRequest.current !== request) return;
+      if (mediaRequest.current !== request) return;
       const urls = data?.screenshots || [];
-      if (!urls.length) { toast.error('برای این نسخهٔ Xbox اسکرین‌شاتی پیدا نشد.'); return; }
+      if (!urls.length) { if (!automatic) toast.error('برای این عنوان اسکرین‌شاتی در منبع انتخاب‌شده پیدا نشد.'); return; }
       const existing = new Set(rows.current.map(row => row.url));
       const additions = urls.filter(url => !existing.has(url)).map(url => ({ id: ++counter.current, url }));
       if (additions.length) update([...rows.current, ...additions]);
     } catch (error) {
-      if (xboxRequest.current === request) toast.error(error.data?.description || 'دریافت اسکرین‌شات از Xbox ناموفق بود.');
+      if (!automatic && mediaRequest.current === request) toast.error(error.data?.description || 'دریافت اسکرین‌شات ناموفق بود.');
     } finally {
-      if (xboxRequest.current === request) xboxRequest.current = null;
+      if (mediaRequest.current === request) mediaRequest.current = null;
     }
   }
+  useEffect(() => {
+    const title = gameTitle?.trim();
+    if (disabled || !title || title.length < 2 || input.some(Boolean) || attempted.current === title) return;
+    const timer = setTimeout(async () => {
+      if (mediaRequest.current || rows.current.some(row => row.url)) return;
+      attempted.current = title;
+      await loadScreenshots('steam', true);
+    }, 750);
+    return () => clearTimeout(timer);
+  }, [gameTitle, value, disabled, selectedXboxUrl]);
   function uploadState(id, busy) { if (busy) active.current.add(id); else active.current.delete(id); latest.current.onBusyChange?.(batch.current || active.current.size > 0); }
   async function uploadAll() {
     if (batch.current || disabled) return;
@@ -62,7 +74,9 @@ export default function ScreenshotGallery({ value, onChange, gameTitle, selected
     </div>)}</div>
     <div className="flex flex-wrap gap-2">
       <SendButton type="button" label="افزودن تصویر" icon={FiImage} disabled={disabled || batching} onClick={() => update([...rows.current, { id: ++counter.current, url: '' }])} />
-      {selectedXboxUrl && <SendButton type="button" label="دریافت تصاویر از Xbox" icon={FiImage} disabled={disabled || batching || fetchingXbox} onClick={loadXboxScreenshots} />}
+      <SendButton type="button" label={fetchingMedia ? 'در حال دریافت تصاویر…' : 'دریافت تصاویر از Steam'} icon={FiImage}
+        disabled={disabled || batching || fetchingMedia || !gameTitle?.trim()} onClick={() => loadScreenshots('steam')} />
+      {selectedXboxUrl && <SendButton type="button" label="دریافت تصاویر از Xbox" icon={FiImage} disabled={disabled || batching || fetchingMedia} onClick={() => loadScreenshots('xbox')} />}
     </div>
   </section>;
 }

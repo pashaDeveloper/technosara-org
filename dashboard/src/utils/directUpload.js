@@ -65,7 +65,7 @@ export const uploadFilesToArvan = async ({
         const progress = Math.round(event.loaded / event.total * 100);
         onProgress?.(progress);
         if (!showProgressToast) return;
-        toast.loading(React.createElement('div', { dir: 'rtl' }, progress === 100 ? 'در حال فشرده‌سازی و ذخیره…' : `ارسال فایل: ${progress}٪`, React.createElement('progress', { max: 100, value: progress, 'aria-label': 'پیشرفت ارسال فایل', style: { display: 'block', width: '100%' } })), { id: toastId });
+        toast.loading(React.createElement('div', { dir: 'rtl' }, progress === 100 ? 'در حال ذخیره…' : `ارسال فایل: ${progress}٪`, React.createElement('progress', { max: 100, value: progress, 'aria-label': 'پیشرفت ارسال فایل', style: { display: 'block', width: '100%' } })), { id: toastId });
       };
       xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, text: xhr.responseText });
       xhr.onerror = () => reject(new Error('ارتباط هنگام آپلود قطع شد.'));

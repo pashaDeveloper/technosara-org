@@ -64,12 +64,10 @@ test("image upload providers, limits and rollback before error responses", async
     assert.equal(response.status, 201);
     const result = await response.json();
     assert.deepEqual(Object.keys(result.cover[0].copies).sort(), provider === "both" ? ["arvan", "cloudinary"] : [provider]);
-    assert.equal(files.size - before, provider === "both" ? 4 : 2);
+    assert.equal(files.size - before, provider === "both" ? 2 : 1);
     for (const [name, copies] of Object.entries(result.cover[0].copies)) {
-      assert.equal((await sharp(files.get(name + "/" + copies.image.key)).metadata()).width, 400);
-      const preview = await sharp(files.get(name + "/" + copies.preview.key)).metadata();
-      assert.equal(preview.width, 64);
-      assert.equal(preview.height, 64);
+      assert.deepEqual(files.get(name + "/" + copies.image.key), image);
+      assert.equal(copies.preview, undefined);
     }
   }
   const baseline = [...files.keys()].sort();
@@ -131,12 +129,12 @@ test("six resource routes save images and roll back failed creates and updates",
     assert.ok(record);
     assert.deepEqual(Object.keys(name === "admin" ? record.avatar.copies : record.image_storage).sort(), ["arvan", "cloudinary"]);
     const stored = name === "admin" ? record.avatar.copies : record.image_storage;
-    assert.match(stored.arvan.image.key, new RegExp("^" + name + "/[^/]+/[A-Za-z0-9_-]{12}\\.webp$"));
-    assert.equal(stored.arvan.preview.key, stored.arvan.image.key.replace(".webp", "-preview-64.webp"));
+    assert.match(stored.arvan.image.key, /\.png$/);
+    assert.equal(stored.arvan.preview, undefined);
     const originalUrl = name === "admin" ? record.avatar.url : record[field];
     assert.match(originalUrl, /^https:\/\/arvan.example.com\//);
-    const preview = name === "admin" ? record.avatar.blur.url : record.preview_url;
-    assert.ok(preview);
+    const preview = name === "admin" ? record.avatar.blur?.url : record.preview_url;
+    assert.ok(!preview);
     const before = files.size;
     const id = String(record._id);
     const updateHeaders = name === "admin" ? { authorization: "Bearer " + jwt.sign({ _id: id, role: "admin" }, process.env.TOKEN_SECRET) } : headers;

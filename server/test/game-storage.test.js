@@ -2,6 +2,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { xboxStorage, steamStorage, read } = require('../services/gameStorage.service');
 const { gamebrainValues } = require('../utils/gamebrainValues');
+test('Xbox storage distinguishes One and Series packages even when their sizes match', () => {
+  const pkg = { PlatformDependencies: [{ PlatformName: 'Windows.Xbox' }], MaxDownloadSizeInBytes: 1000000000 };
+  const Packages = [{ ...pkg, PackageRank: 50000 }, { ...pkg, PackageRank: 51000 }, { ...pkg, PackageFullName: 'Game_xs.xvc' }];
+  const rows = xboxStorage({ Product: { DisplaySkuAvailabilities: [{ Sku: { Properties: { Packages } } }] } });
+  assert.deepEqual(rows.map(row => row.platform), ['xbox_one', 'xbox_series_xs']);
+});
 test('Xbox reads package sizes, keeps generations unspecified, and ignores media sizes and zero values', () => {
   const pkg = { PlatformDependencies: [{ PlatformName: 'Windows.Xbox' }], MaxDownloadSizeInBytes: 123000000000, MaxInstallSizeInBytes: 0 };
   const rows = xboxStorage({ Product: { LocalizedProperties: [{ Images: [{ FileSizeInBytes: 999 }] }], DisplaySkuAvailabilities: [{ Sku: { Properties: { Packages: [pkg, pkg, { ...pkg, PlatformDependencies: [{ PlatformName: 'Windows.Desktop' }] }] } } }] } });
@@ -76,4 +82,26 @@ test('ambiguous titles return an explanation instead of choosing another edition
   });
   assert.equal(result.results[0].rows.length, 0);
   assert.match(result.results[0].error, /چند نسخه/);
+});
+
+test('panel storage lookup waits for a selected edition before requesting Xbox packages', async () => {
+  const input = { title: 'Game', providers: ['xbox'], suggest_editions: true };
+  const calls = [];
+  const fetcher = async url => {
+    calls.push(url);
+    if (url.includes('productFamilies')) return Response.json({ Products: [
+      { ProductId: '9AAAAAAAAAAA', LocalizedProperties: [{ ProductTitle: 'Game' }] },
+      { ProductId: '9BBBBBBBBBBB', LocalizedProperties: [{ ProductTitle: 'Game Deluxe' }] },
+    ] });
+    assert.match(url, /9BBBBBBBBBBB/);
+    return Response.json({ Product: { DisplaySkuAvailabilities: [{ Sku: { Properties: {
+      Packages: [{ PlatformDependencies: [{ PlatformName: 'Windows.Xbox' }], MaxDownloadSizeInBytes: 123 }],
+    } } }] } });
+  };
+  const proposal = await read(input, fetcher);
+  assert.deepEqual(proposal.results, []);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(proposal.suggestions.xbox.map(row => row.title), ['Game', 'Game Deluxe']);
+  const confirmed = await read({ ...input, selected_sources: { xbox: proposal.suggestions.xbox[1].url } }, fetcher);
+  assert.equal(confirmed.results[0].rows[0].bytes, 123);
 });

@@ -4,7 +4,7 @@ const EMPTY = [];
 
 // loadOptions({ search, page, limit, signal }) => { options: [{ value, label }], hasMore }
 export default function Dropdown({ value, onChange, onBlur, options = EMPTY, loadOptions,
-  selectedOption, label, disabled = false, pageSize = 20, error, inputRef, inputComponent: Input = 'input', optionIcon: OptionIcon }) {
+  selectedOption, label, disabled = false, clearable = true, pageSize = 20, error, inputRef, inputComponent: Input = 'input', optionIcon: OptionIcon }) {
   const id = useId();
   const root = useRef(null);
   const input = useRef(null);
@@ -92,7 +92,7 @@ export default function Dropdown({ value, onChange, onBlur, options = EMPTY, loa
           }
           if (event.key === 'Enter' && open) { event.preventDefault(); if (items[active]) choose(items[active]); }
         }} />
-      {value && <button type="button" disabled={disabled} aria-label={`پاک کردن ${label}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500" onClick={() => choose(null)}>×</button>}
+      {value && clearable && <button type="button" disabled={disabled} aria-label={`پاک کردن ${label}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500" onClick={() => choose(null)}>×</button>}
       <svg aria-hidden="true" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </div>
     {error && <span role="alert" className="text-red-500 text-sm">{error}</span>}

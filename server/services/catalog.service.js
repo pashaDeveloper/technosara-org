@@ -128,6 +128,11 @@ async function detail(id, { internal = false } = {}) {
   game.series = game.game_series_ids;
   game.developers = game.developer_ids || [];
   game.publisher = game.publisher_ids || [];
-  return { ...game, editions, game_platforms, contents, media, age_ratings, achievement_groups: groups, achievements, store_products, news, similar_games };
+  const gameDownloads = require('./gameDownload.service');
+  const downloads = await gameDownloads.read(id);
+  const byContent = new Map(downloads.filter(row => row.content_id).map(row => [String(row.content_id), row.links]));
+  return { ...game, download_links: gameDownloads.gameLinks(game, downloads.find(row => !row.content_id)),
+    editions, game_platforms, contents: contents.map(content => ({ ...content, download_links: byContent.get(String(content._id)) || [] })),
+    media, age_ratings, achievement_groups: groups, achievements, store_products, news, similar_games };
 }
 module.exports = { resources, readOnly, fail, writable, validateReferences, filters, list, save, detail, assertDeletable };

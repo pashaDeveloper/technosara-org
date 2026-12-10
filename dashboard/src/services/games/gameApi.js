@@ -50,7 +50,17 @@ const gameApi = nabApi.enhanceEndpoints({ addTagTypes: ['Game'] }).injectEndpoin
       query: ({ id }) => ({ url: `/games/${id}`, method: 'DELETE' }),
       invalidatesTags: (result, error) => result ? [{ type: 'Game', id: 'games' }] : [],
     }),
+    updateGamePublicationStatus: builder.mutation({
+      query: ({ id, publication_status }) => ({
+        url: `/games/${id}/publication-status`,
+        method: 'PATCH',
+        body: { publication_status },
+      }),
+      invalidatesTags: result => result ? [{ type: 'Game', id: 'games' }] : [],
+    }),
   }),
 });
+
+export const { useUpdateGamePublicationStatusMutation } = gameApi;
 
 export const { useFetchGameVideoSourcesMutation, useFetchGameCapabilitySourcesMutation, useGetGameCapabilityOptionsQuery, useGetGameFeatureOptionsQuery, useGetGamePlatformOptionsQuery, useGetGameTagOptionsQuery, useLocalizeGameTagsMutation, useGetGameThemeOptionsQuery, useGetGameMediaOptionsQuery, useGetGameQuery, useGetGamesQuery, useGetGameOptionsQuery, useAddGameMutation, useUpdateGameMutation, useDeleteGameMutation } = gameApi;

@@ -1,6 +1,11 @@
 const field = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 const providerLabels = { id: 'شناسهٔ GameBrain', image_aspect_ratio: 'نسبت عرض به ارتفاع تصویر', image: 'تصویر اصلی', link: 'صفحهٔ بازی در GameBrain', x_url: 'صفحهٔ شبکهٔ اجتماعی X', micro_trailer: 'تریلر کوتاه', developer: 'نام سازنده در منبع', genre: 'عنوان ژانر در منبع', name_fa: 'نام فارسی بازی', rating: 'امتیازها و ارزیابی‌ها', playtime: 'زمان بازی', platforms: 'پلتفرم‌های منبع', genres: 'ژانرهای منبع', themes: 'تم‌های منبع', play_modes: 'حالت‌های بازی در منبع', screenshots: 'تصاویر بازی', videos: 'ویدئوها', twitch_videos: 'ویدئوهای توییچ', offers: 'پیشنهادهای خرید', official_stores: 'فروشگاه‌های رسمی' };
 export const statuses = [{ value: 'released', label: 'منتشر شده' }, { value: 'upcoming', label: 'در انتظار انتشار' }, { value: 'cancelled', label: 'لغو شده' }];
+export const publicationStatuses = [
+  { value: 'draft', label: 'پیش‌نویس' },
+  { value: 'published', label: 'منتشرشده در سایت' },
+  { value: 'archived', label: 'بایگانی‌شده' },
+];
 export const providerFields = [
  ...['id','image_aspect_ratio'].map(key => field(key,key,'number')),
  ...['image','link','x_url','micro_trailer'].map(key => field(key,key,'url',{dir:'ltr'})),
@@ -16,6 +21,7 @@ export const gameStatusFields = [
 ];
 export const definition = { fields: [
   field('storage_sizes', 'حجم بازی', 'json'),
+  field('download_links', '', 'json'),
   field('pc_requirements', 'سیستم موردنیاز PC', 'json'),
   field('detail_poster', 'کاور عمودی جزئیات بازی', 'url'),
   field('detail_banner', 'تصویر اصلی جزئیات بازی', 'url'),
@@ -33,13 +39,10 @@ export const definition = { fields: [
   field('alternate_titles', 'عنوان‌های جایگزین برای جست‌وجو', 'list'),
   field('missionSource', '', 'object', { default: null }),
   field('missions', '', 'object', { default: [] }),
+  field('protagonists', '', 'object', { default: [] }),
   field('similar_ids', 'بازی‌های مشابه', 'similar', { default: [] }),
   field('status', 'وضعیت عرضهٔ بازی', 'select', { required: true, default: 'released', options: statuses }),
-  field('publication_status', 'وضعیت انتشار در سایت', 'select', { required: true, default: 'published', options: [
-    { value: 'draft', label: 'پیش‌نویس' },
-    { value: 'published', label: 'منتشرشده در سایت' },
-    { value: 'archived', label: 'بایگانی‌شده' },
-  ] }),
+  field('publication_status', 'وضعیت انتشار در سایت', 'select', { required: true, default: 'published', options: publicationStatuses }),
   field('release_date', 'تاریخ انتشار', 'date', { dir: 'ltr' }),
   field('official_website', 'وب‌سایت رسمی', 'url', { dir: 'ltr' }),
   field('developer_ids', 'توسعه‌دهنده', 'multiple'), field('publisher_ids', 'ناشر', 'multiple'),

@@ -18,18 +18,47 @@ async function request(url, fetcher) {
 }
 function xboxStorage(data) {
   const rows = [];
-  for (const entry of data.Product?.DisplaySkuAvailabilities || []) {
+  const product = data.Product;
+  const productTitle = (product?.LocalizedProperties?.find(row => row.Language === 'en-US') ||
+    product?.LocalizedProperties?.[0])?.ProductTitle?.trim().slice(0, 250);
+  const productId = product?.ProductId;
+  for (const entry of product?.DisplaySkuAvailabilities || []) {
     for (const pkg of entry.Sku?.Properties?.Packages || []) {
       const names = (pkg.PlatformDependencies || []).map(row => row.PlatformName);
-      const platform = names.includes('Windows.Desktop') ? 'pc' : names.includes('Windows.Xbox') ? 'xbox' : null;
+      const { PackageRank: rank, PackageFullName: name } = pkg;
+      let platform = null;
+      if (names.includes('Windows.Desktop')) platform = 'pc';
+      else if (names.includes('Windows.Xbox')) {
+        if (rank === 50000) platform = 'xbox_one';
+        else if (rank === 51000) platform = 'xbox_series_xs';
+        else if (/_xs(?:\.xvc)?$/i.test(name || '')) platform = 'xbox_series_xs';
+        else if (/_x(?:\.xvc)?$/i.test(name || '')) platform = 'xbox_one';
+        else platform = 'xbox';
+      }
       if (!platform) continue;
+      const version = String(pkg.PackageVersion || name || '').match(/\b\d+\.\d+\.\d+\.\d+\b|(?<=_)\d+\.\d+\.\d+\.\d+(?=_)/)?.[0];
+      const packageId = typeof pkg.ContentId === 'string' ? pkg.ContentId.toLowerCase() : undefined;
+      const metadata = {
+        ...(productTitle && { product_title: productTitle }),
+        ...(productId && { product_id: productId }),
+        ...(version && { package_version: version }),
+        ...(packageId && { package_id: packageId }),
+        ...(typeof name === 'string' && name && { package_name: name.slice(0, 500) }),
+      };
       for (const [field, kind] of [['MaxDownloadSizeInBytes', 'download'], ['MaxInstallSizeInBytes', 'install']]) {
         const bytes = Number(pkg[field]);
-        if (Number.isSafeInteger(bytes) && bytes > 0) rows.push({ platform, kind, bytes });
+        if (Number.isSafeInteger(bytes) && bytes > 0) rows.push({ platform, kind, bytes, ...metadata });
       }
     }
   }
-  return [...new Map(rows.map(row => [`${row.platform}:${row.kind}:${row.bytes}`, row])).values()];
+  const identified = new Set(rows.filter(row => row.package_id || row.package_version).map(row => `${row.platform}:${row.kind}:${row.bytes}`));
+  const unique = new Map();
+  for (const row of rows) {
+    const key = `${row.platform}:${row.kind}:${row.bytes}`;
+    if (!row.package_id && !row.package_version && identified.has(key)) continue;
+    unique.set(JSON.stringify([key, row.package_id, row.package_version]), row);
+  }
+  return [...unique.values()];
 }
 function steamStorage(data) {
   const text = String(data.pc_requirements?.minimum || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
@@ -60,35 +89,79 @@ async function read(input, fetcher = fetch) {
   if (!Array.isArray(providers) || providers.length > 2 || providers.some(p => !['xbox', 'steam'].includes(p))) throw fail('منبع حجم معتبر نیست.');
   if (input.title !== undefined && (typeof input.title !== 'string' || input.title.trim().length < 2 || input.title.length > 200)) throw fail('نام کامل بازی را وارد کنید.');
   let links = [];
+  const linkTitles = new Map();
+  const suggestions = {};
+  const selections = input.selected_sources || {};
   for (const key of ['official_stores', 'offers']) {
     let rows = input[key] || [];
     if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch { throw fail('لینک‌های فروشگاه معتبر نیست.'); } }
     if (!Array.isArray(rows) || rows.length > 100) throw fail('لینک‌های فروشگاه معتبر نیست.');
     links.push(...rows.map(row => row?.url).filter(url => typeof url === 'string'));
+    for (const row of rows) if (typeof row?.url === 'string' && typeof row.title === 'string') linkTitles.set(row.url, row.title);
   }
   if (input.url) links = [input.url];
   const sources = new Map();
   for (const url of links) {
     const id = steamId(url);
-    if (id) { sources.set(`steam:${id}`, { provider: 'steam', id, source: `https://store.steampowered.com/app/${id}/` }); continue; }
-    try { const source = productUrl('xbox', url); sources.set(source.source, { provider: 'xbox', ...source }); } catch {}
+    if (id) { sources.set(`steam:${id}`, { provider: 'steam', id, source: `https://store.steampowered.com/app/${id}/`, title: linkTitles.get(url) }); continue; }
+    try {
+      const source = productUrl('xbox', url);
+      const key = source.request.toLowerCase();
+      const current = sources.get(key);
+      if (!current || (source.source.includes('/games/store/') && !current.source.includes('/games/store/'))) {
+        sources.set(key, { provider: 'xbox', ...source, title: linkTitles.get(url) });
+      }
+    } catch {}
   }
   if (sources.size > 10) throw fail('حداکثر ۱۰ لینک محصول را بررسی کنید.');
-  const discovery = await Promise.all([...new Set(providers)].filter(provider => input.title && ![...sources.values()].some(source => source.provider === provider)).map(async provider => {
+  function choose(provider, rows) {
+    if (!input.suggest_editions) return selectTitle(rows, input.title);
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^the /, '');
+    const title = normalize(input.title);
+    const matches = rows.filter(row => {
+      const name = normalize(row.title);
+      return name === title || name.startsWith(title + ' ');
+    });
+    const candidates = [...new Map(matches.map(row => [row.url, row])).values()].slice(0, 20);
+    const selected = candidates.find(row => row.url === selections[provider]);
+    if (selected) return selected;
+    if (candidates.length > 1 || (candidates.length === 1 && normalize(candidates[0].title) !== title)) {
+      suggestions[provider] = candidates;
+      return;
+    }
+    return selectTitle(rows, input.title);
+  }
+  if (input.suggest_editions && !input.url) {
+    for (const provider of new Set(providers)) {
+      const candidates = [...sources].filter(([, source]) => source.provider === provider);
+      if (candidates.length < 2) continue;
+      const selected = candidates.find(([, source]) => source.source === selections[provider]);
+      if (!selected) suggestions[provider] = candidates.map(([, source]) => {
+        const parts = new URL(source.source).pathname.split('/').filter(Boolean);
+        const slug = parts.at(-2);
+        return { url: source.source, title: source.title || (slug && !['game', 'app'].includes(slug) ? slug.replaceAll('-', ' ') : parts.at(-1)) };
+      });
+      for (const [key] of candidates) if (key !== selected?.[0]) sources.delete(key);
+    }
+  }
+  const discovery = await Promise.all([...new Set(providers)].filter(provider => input.title && !suggestions[provider] && ![...sources.values()].some(source => source.provider === provider)).map(async provider => {
     try {
       const query = encodeURIComponent(input.title.trim());
       if (provider === 'steam') {
         const data = await request(`https://store.steampowered.com/api/storesearch/?term=${query}&l=english&cc=us`, fetcher);
         const rows = (data.items || []).filter(row => /^[1-9]\d{0,9}$/.test(String(row.id))).map(row => ({ title: row.name, url: `https://store.steampowered.com/app/${row.id}/` }));
-        const match = selectTitle(rows, input.title);
+        const match = choose(provider, rows);
+        if (!match) return null;
         return { provider, id: steamId(match.url), source: match.url };
       }
       const rows = await xboxTitleRows(input.title, fetcher);
-      return { provider, ...productUrl('xbox', selectTitle(rows, input.title).url) };
+      const match = choose(provider, rows);
+      return match ? { provider, ...productUrl('xbox', match.url) } : null;
     } catch (error) { return { provider, error: error.message, rows: [] }; }
   }));
-  const errors = discovery.filter(row => row.error);
-  const resolved = [...sources.values(), ...discovery.filter(row => !row.error)].filter(source => providers.includes(source.provider));
+  if (Object.keys(suggestions).length) return { results: [], suggestions };
+  const errors = discovery.filter(row => row?.error);
+  const resolved = [...sources.values(), ...discovery.filter(row => row && !row.error)].filter(source => providers.includes(source.provider));
   const results = await Promise.all(resolved.map(async source => {
     try {
       let rows;

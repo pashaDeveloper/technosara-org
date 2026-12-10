@@ -54,7 +54,7 @@ test('global settings reject invalid values and bound processing dimensions and 
   await assert.rejects(require('../utils/compressImage')(Buffer.from('fake image'), settings.defaults), { status: 400 });
 });
 
-test('game uploads use role and game folders and global preview settings; invalid title rolls back', async t => {
+test('game uploads use role and game folders and preserve original images regardless of compression settings', async t => {
   const values = settings.validate({ previewSize: 32, blur: 3 });
   t.mock.method(settings, 'read', async () => values);
   const files = new Map();
@@ -72,18 +72,18 @@ test('game uploads use role and game folders and global preview settings; invali
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.match(data.key, /^game\/test-game\/screenshot\//);
-  assert.match(data.key, /\/screenshot-[\w-]+\.webp$/);
-  assert.equal(data.blur.width, 300); assert.equal(data.blur.height, 200); assert.equal(data.blur.amount, 3);
-  assert.equal((await sharp(files.get(data.copies.cloudinary.preview.key)).metadata()).width, 300);
-  assert.equal(files.size, 2);
+  assert.match(data.key, /\/screenshot-[\w-]+\.png$/);
+  assert.equal(data.blur, undefined);
+  assert.deepEqual(files.get(data.key), input);
+  assert.equal(files.size, 1);
   const card = new FormData(); card.append('gameTitle', 'Test Game'); card.append('platformId', 'platform-test'); card.append('quality', 'high_quality'); card.append('thumbnail', new Blob([input]), 'card.png');
   const cardResponse = await fetch(base + '/card', { method: 'POST', body: card });
   assert.equal(cardResponse.status, 200);
   const cardData = await cardResponse.json();
-  assert.match(cardData.key, /^game\/test-game\/card-[\w-]+\.webp$/);
+  assert.match(cardData.key, /^game\/test-game\/card-[\w-]+\.png$/);
   assert.ok(!cardData.key.includes('platform-')); assert.ok(!cardData.key.includes('quality'));
   assert.equal((await fetch(base, { method: 'POST', body: form('') })).status, 400);
-  assert.equal(files.size, 4);
+  assert.equal(files.size, 2);
 });
 
 test('video upload compresses the stored asset, generates a preview, and registers cleanup', async t => {
@@ -110,8 +110,9 @@ test('video upload compresses the stored asset, generates a preview, and registe
   assert.equal(uploads.get(file.key).type, 'video/mp4');
   assert.equal(uploads.get(file.key).body.toString('ascii', 4, 8), 'ftyp');
   const preview = await sharp(uploads.get(file.blur.public_id).body).metadata();
-  assert.equal(preview.format, 'webp');
-  assert.equal(preview.width, settings.defaults.previewSize);
+  assert.equal(preview.format, 'png');
+  assert.equal(preview.width, 320);
+  assert.equal(preview.height, 240);
   await Promise.all(cleanup.map(job => job()));
   assert.deepEqual(removed, [file.key, file.blur.public_id]);
   await assert.rejects(storage.uploadVideo({ mimetype: 'text/plain' }, 'Test', 'video', settings.defaults, () => {}), { status: 400 });

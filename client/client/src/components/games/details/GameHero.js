@@ -4,6 +4,7 @@ import { FiBriefcase, FiChevronLeft, FiHardDrive, FiSun, FiUsers } from "react-i
 import StarRating from "@/components/shared/StarRating";
 import { asArray, formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 import ProgressiveGameImage from "./ProgressiveGameImage";
+import GameDownloadBadges from "./GameDownloadBadges";
 
 function PortraitCovers({ game }) {
   const [selected, setSelected] = useState(0);
@@ -12,14 +13,15 @@ function PortraitCovers({ game }) {
     .filter(cover => cover && cover.show_in_portrait !== false && (!platforms.size || platforms.has(String(cover.platform_id))))
     .map(cover => {
       const platform = platforms.get(String(cover.platform_id));
+      const platformName = platform?.name || platform?.name_en || platform?.code;
       const image = gameImage(imageUrl(cover.high_quality) || cover.low_quality, cover.low_quality);
       return { ...image, id: cover.platform_id, thumbnail: imageUrl(cover.low_quality) || image.src,
-        alt: [game.title, platform?.name].filter(Boolean).join(" · ") };
+        alt: `کاور بازی ${game.title}${platformName ? ` برای پلتفرم ${platformName}` : ""}` };
     })
     .filter(cover => cover.src);
   const original = gameImage(imageUrl(game.detail_poster) ? game.detail_poster : game.image, game.image);
   const covers = [
-    ...(original.src ? [{ ...original, id: "original", thumbnail: original.src, alt: `کاور اصلی ${game.title}` }] : []),
+    ...(original.src ? [{ ...original, id: "original", thumbnail: original.src, alt: `کاور اصلی بازی ${game.title}` }] : []),
     ...platformCovers,
   ];
   const index = selected < covers.length ? selected : 0;
@@ -90,6 +92,8 @@ export function GameHeading({ game }) {
             {developers && <span><FiBriefcase aria-hidden="true" /><span className="sr-only">شرکت سازنده</span><bdi className="edge-developer-names">{developers}</bdi></span>}
             {mode && <span><FiUsers aria-hidden="true" /><span className="sr-only">حالت بازی</span>{mode}</span>}
           </div></div>}
+          <GameDownloadBadges links={game.download_links} />
+
         </div>
       </div>
       <PortraitCovers key={game._id || game.title} game={game} />

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gameBody } from './gameFormUtils';
 import { definition, formValues } from './definitions';
 
-export const progressFields = ['status', 'release_date', 'official_website', 'developer_ids', 'publisher_ids', 'platform_ids', 'genre_ids', 'theme_ids', 'tags', 'game_mode_ids', 'game_series_ids', 'feature_ids', 'alternate_titles', 'short_description', 'description', 'storage_sizes', 'pc_requirements', 'platform_capabilities', 'capability_status', 'has_persian_subtitles', 'has_dubbing', 'has_game_pass', 'has_ps_plus', 'image', 'detail_banner', 'detail_banner_mirrored', 'detail_poster', 'detail_gif', 'screenshots', 'videos', 'gameplay', 'trailer', 'gameplay_videos', 'trailers', 'video_source_keys', 'micro_trailer', 'twitch_videos', 'platform_covers', 'cover_media_id', 'official_stores', 'console_api_stores', 'playstation_product_id', 'xbox_product_id', 'offers'];
+export const progressFields = ['status', 'release_date', 'official_website', 'developer_ids', 'publisher_ids', 'platform_ids', 'genre_ids', 'theme_ids', 'tags', 'game_mode_ids', 'game_series_ids', 'feature_ids', 'alternate_titles', 'short_description', 'description', 'storage_sizes', 'download_links', 'xbox_download_links', 'playstation_download_links', 'pc_requirements', 'platform_capabilities', 'capability_status', 'has_persian_subtitles', 'has_dubbing', 'has_game_pass', 'has_ps_plus', 'image', 'detail_banner', 'detail_banner_mirrored', 'detail_poster', 'detail_gif', 'screenshots', 'videos', 'gameplay', 'trailer', 'gameplay_videos', 'trailers', 'video_source_keys', 'micro_trailer', 'twitch_videos', 'platform_covers', 'cover_media_id', 'official_stores', 'console_api_stores', 'playstation_product_id', 'xbox_product_id', 'offers'];
 export function progressBody(values) {
   const body = gameBody(values);
   return Object.fromEntries(progressFields.map(key => [key, body[key]]));
@@ -71,5 +71,11 @@ export function useGamePersistence({ storedGame, values, getValues, setValue, re
     }, 500);
     return () => clearTimeout(timer);
   }, [id, serialized, ready, recovering]);
-  return { recovering, state, error };
+  function saveDownloads(links) {
+    const current = session.current;
+    if (!current?.active || current.id !== id || recovering) return Promise.reject(new Error('فرم هنوز آمادهٔ ثبت نیست.'));
+    return enqueue(current, { download_links: links });
+  }
+  return { recovering, state, error, saveDownloads,
+    savedDownloadLinks: session.current?.id === id ? session.current?.saved.download_links : undefined };
 }

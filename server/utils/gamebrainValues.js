@@ -5,6 +5,18 @@ const { normalizePcRequirements } = require('./pcRequirements');
 // are not returned, so an unrelated edit cannot erase imported metadata.
 function gamebrainValues(body) {
   const values = {};
+  for (const field of ['xbox_download_links', 'playstation_download_links']) {
+    if (body[field] === undefined) continue;
+    const text = body[field];
+    if (typeof text !== 'string' || text.length > 16000) throw Object.assign(new Error(`Invalid ${field}`), { status: 400 });
+    const links = [...new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
+    if (links.some(link => {
+      if (!URL.canParse(link)) return true;
+      const url = new URL(link);
+      return !['https:', 'http:'].includes(url.protocol) || Boolean(url.username || url.password);
+    })) throw Object.assign(new Error(`Invalid ${field}`), { status: 400 });
+    values[field] = links.join('\n');
+  }
   for (const field of ['detail_banner', 'detail_gif', 'detail_poster']) if (body[field] !== undefined) values[field] = body[field] || null;
   for (const field of fields) {
     if (body[field] === undefined) continue;

@@ -180,7 +180,7 @@ async function discoverDraft(input = {}, fetcher = fetch) {
       if (sony) sources.push(sony);
     } catch (error) { errors.push({ provider: 'playstation', app_id: '', message: error.message }); }
   }
-  if (!sources.length && !errors.length) throw fail('لینک Xbox یا PlayStation بازی را در بخش فروشگاه‌ها وارد کنید.');
+  if (!sources.length && !errors.length && !input.title) throw fail('لینک Xbox یا PlayStation بازی را در بخش فروشگاه‌ها وارد کنید.');
   for (const source of sources) {
     try {
       const list = await listFor(source, fetcher);
@@ -194,8 +194,21 @@ async function discoverDraft(input = {}, fetcher = fetch) {
       }
     } catch (error) { errors.push({ provider: source.provider, app_id: source.id, message: error.message }); }
   }
+  if (input.title && ![...found.values()].some(item => item.provider === 'playstation')) {
+    try {
+      const action = () => require('./psxhub.service').lookup(input.title, fetcher);
+      const { dlc } = fetcher === fetch ? await cached(`psxhub:${input.title}`, action) : await action();
+      for (const addon of dlc) {
+        const key = `playstation:${addon.id}`;
+        found.set(key, { provider: 'playstation', key, app_id: addon.id, parent_app_id: addon.gameCode,
+          title: addon.title, image: addon.image, url: `https://store.playstation.com/product/${addon.id}`, psxhub: addon });
+      }
+    } catch (error) {
+      errors.push({ provider: 'playstation', app_id: 'PSXHub', message: error.message });
+    }
+  }
   return { source: 'console-stores', market: 'US', items: [...found.values()], parents, errors, list_complete: errors.length === 0,
-    notice: 'منابع: کاتالوگ Xbox و API فروشگاه PlayStation، بازار آمریکا. افزونه‌ها، بسته‌ها و ارز داخل بازی با شناسهٔ جداگانه دریافت می‌شوند. خطای هر نسخه جدا گزارش می‌شود.' };
+    notice: 'منابع: کاتالوگ Xbox، فروشگاه PlayStation و PSXHub برای افزونه‌های سونی در صورت نبود نتیجه.' };
 }
 function normalizeXbox(data) {
   const local = data.LocalizedProperties?.find(row => row.Language === 'en-US') || data.LocalizedProperties?.[0];
@@ -232,6 +245,13 @@ async function previewOne(input = {}, fetcher = fetch) {
   const discovered = await discoverDraft({ official_stores: links.map(row => ({ url: row.url })), ...(input.provider === 'playstation' ? { title: input.title } : {}) }, fetcher);
   const match = discovered.items.find(row => row.provider === input.provider && row.app_id === id && row.parent_app_id === parent);
   if (!match) throw fail('وابستگی این افزونه به بازی از فروشگاه تأیید نشد.', 409);
+  if (match.psxhub) {
+    const addon = match.psxhub;
+    return { ...match, content: { type: 'addon', title: match.title, title_en: match.title,
+      slug: `playstation-${id.toLowerCase()}`, image: addon.image, platforms: [addon.platform] },
+      raw: { source: 'psxhub', region: addon.region, downloads: addon.links },
+      warnings: ['PSXHub توضیحات کامل افزونه را ارائه نکرده است.'] };
+  }
   const source = sourceLink(match.parent_url), list = await listFor(source, fetcher);
   const listRow = list.rows.find(row => (row.productId || row.id) === id);
   let content, raw, price;
@@ -290,27 +310,57 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
     let content = product ? await Content.findById(product.content_id).setOptions({ withDeleted: true }) : await Content.findOne({ game_id: gameId, slug: preview.content.slug }).setOptions({ withDeleted: true });
     if (product && !content || content && (content.isDeleted || String(content.game_id) !== String(gameId))) throw fail('محتوای موجود حذف شده یا متعلق به بازی دیگری است.', 409);
     const created = !content;
+    let downloadAddon = preview.psxhub;
+    if (!downloadAddon && input.provider === 'playstation') {
+      try {
+        const title = game.title || game.name;
+        const action = () => require('./psxhub.service').lookup(title, fetcher);
+        const { dlc } = fetcher === fetch ? await cached(`psxhub:${title}`, action) : await action();
+        downloadAddon = dlc.find(addon => addon.id === preview.app_id);
+      } catch {
+        preview.warnings.push('دریافت لینک دانلود افزونه از PSXHub انجام نشد.');
+      }
+    }
+    let downloads = downloadAddon?.links.map(link => ({
+      ...link, kind: 'dlc', title: downloadAddon.title, platform: downloadAddon.platform,
+      region: downloadAddon.region, gameCode: downloadAddon.gameCode, version: downloadAddon.version,
+    }));
+    if (input.provider === 'xbox') {
+      try {
+        const { rows } = await require('./xboxDownloads.service').lookup(preview.app_id, 'US', fetcher);
+        downloads = rows.map(row => ({ platform: row.platform, url: row.url, bytes: row.size,
+          region: row.market, filename: row.filename, provider: 'skydevil', gameCode: preview.app_id,
+          kind: 'dlc', title: preview.title }));
+      } catch {
+        preview.warnings.push('دریافت لینک دانلود افزونه از SkyDevil انجام نشد.');
+      }
+    }
+    const saveDownloads = contentId => downloads?.length
+      ? require('./gameDownload.service').save(gameId, downloads, contentId) : undefined;
     if (product && content && require('./importCompletion').completion(content, 'dlc').complete) {
+      await saveDownloads(content._id);
       if (content.publication_status === 'draft') {
         content.publication_status = 'published';
         await content.save();
       }
-      return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, created: false, complete: true, warnings: preview.warnings };
+      return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created: false, complete: true, warnings: preview.warnings };
     }
     if (!content) {
       content = new Content({ ...preview.content, game_id: gameId, publication_status: 'published', creator: admin });
     }
-    content.source_data = { provider: input.provider, market: 'US', parent_app_id: preview.parent_app_id, ...preview.raw }; content.last_synced_at = new Date();
+    const { downloads: sourceDownloads, ...sourceData } = preview.raw;
+    content.source_data = { provider: input.provider, market: 'US', parent_app_id: preview.parent_app_id, ...sourceData }; content.last_synced_at = new Date();
     if (content.publication_status === 'draft') content.publication_status = 'published';
     await content.save();
+    await saveDownloads(content._id);
     if (!product) {
       product = await Product.findOneAndUpdate(filter, { $setOnInsert: { ...filter, content_id: content._id, creator: admin } }, { upsert: true, new: true, runValidators: true });
       if (String(product.content_id) !== String(content._id)) throw fail('این محصول هم‌زمان به محتوای دیگری متصل شد.', 409);
     }
-    product.store_title = preview.title; product.store_url = preview.url; product.source = input.provider; product.is_official = true; product.price = preview.price;
+    product.store_title = preview.title; product.store_url = preview.url; product.source = input.provider; product.is_official = !preview.psxhub; product.price = preview.price;
     await product.save();
     await require('./automaticMedia.service').enrich(content, game, 'dlc', preview.content);
-    return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, created, warnings: preview.warnings };
+    return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created, warnings: preview.warnings };
   } finally { active.delete(lock); }
 }
 module.exports = { SONY_ADDONS_HASH, sourceLink, inputLinks, sonyCache, sonyList, xboxList, normalizeXbox, normalizeSony, discoverDraft, previewOne, importOne };

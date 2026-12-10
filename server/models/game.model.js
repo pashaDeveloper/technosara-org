@@ -102,6 +102,11 @@ const schema = new mongoose.Schema({
       kind: { type: String, enum: ['download', 'install', 'required'], required: true },
       bytes: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
       provider: { type: String, enum: ['steam', 'xbox', 'manual'], required: true },
+      product_title: { type: String, maxlength: 250 },
+      product_id: { type: String, maxlength: 32 },
+      package_version: { type: String, maxlength: 64 },
+      package_id: { type: String, maxlength: 100 },
+      package_name: { type: String, maxlength: 500 },
       source_url: { type: String, required: true, validate: value => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; } } },
       checked_at: { type: Date, required: true },
     }, { _id: false })],
@@ -386,6 +391,19 @@ const schema = new mongoose.Schema({
     }],
     default: undefined,
   },
+  protagonists: {
+    type: [{
+      _id: false,
+      id: { type: String, required: true, match: /^Q[1-9]\d*$/ },
+      name: { type: String, required: true, maxlength: 300 },
+      description: { type: String, maxlength: 2000 },
+      description_fa: { type: String, maxlength: 2000 },
+      role: { type: String, enum: ['protagonist', 'antagonist', 'supporting', 'character'], default: 'protagonist' },
+      imageUrl: { type: String, maxlength: 2000, match: /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/Special:FilePath\/|upload\.wikimedia\.org\/wikipedia\/commons\/|gta\.wiki\/images\/|static\.wikia\.nocookie\.net\/(?:witcher|reddead(?:redemption)?|ghostoftsushima|ghostfranchise)\/images\/|res\.cloudinary\.com\/[^/]+\/image\/upload\/)/ },
+      imageSourceUrl: { type: String, maxlength: 2000 },
+    }],
+    default: undefined,
+  },
   similar_ids: {
     type: [{
       type: Number,
@@ -464,6 +482,14 @@ const schema = new mongoose.Schema({
     match: /^(?:(?:PPSA|CUSA)\d{5}(?:_\d{2})?|[A-Z]{2}\d{4}-(?:PPSA|CUSA)\d{5}_\d{2}-[A-Z0-9]{16})$/
   },
   xbox_product_id: { type: String, trim: true, uppercase: true, match: /^[A-Z0-9]{12}$/ },
+  xbox_download_links: { type: String, default: '', maxlength: 16000 },
+  playstation_download_links: { type: String, default: '', maxlength: 16000 },
+  download_links: [{
+    _id: false,
+    platform_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Platform', required: true },
+    platform: { type: String, required: true, maxlength: 160 },
+    url: { type: String, required: true, maxlength: 4000 },
+  }],
   console_api_stores: {
     type: [new mongoose.Schema({
       provider: { type: String, enum: ['sony', 'xbox'], required: true },

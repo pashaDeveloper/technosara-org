@@ -8,7 +8,7 @@ function keyFromUrl(value) {
     if (url.hostname !== 'res.cloudinary.com' || !process.env.CLOUD_NAME) return null;
     const prefix = `/${process.env.CLOUD_NAME}/image/upload/`;
     if (!url.pathname.startsWith(prefix)) return null;
-    const path = decodeURIComponent(url.pathname.slice(prefix.length)).replace(/^v\d+\//, '').replace(/\.webp$/, '');
+    const path = decodeURIComponent(url.pathname.slice(prefix.length)).replace(/^v\d+\//, '').replace(/\.(?:webp|png|jpe?g|gif)$/, '');
     if (!path.startsWith('game/') || path.includes('..') || !/^[\p{L}\p{N}_/-]+$/u.test(path)) return null;
     return path;
   } catch { return null; }
@@ -20,7 +20,7 @@ function arvanKeyFromUrl(value) {
     const prefix = base.pathname.replace(/\/$/, '') + '/';
     if (url.origin !== base.origin || !url.pathname.startsWith(prefix)) return null;
     const key = decodeURIComponent(url.pathname.slice(prefix.length));
-    return /^game\/[\p{L}\p{N}_-]+\/(?:screenshot\/)?[\p{L}\p{N}_-]+-[\w-]{12}\.webp$/u.test(key) ? key : null;
+    return /^game\/[\p{L}\p{N}_-]+\/(?:screenshot\/)?[\p{L}\p{N}_-]+-[\w-]{12}\.(?:webp|png|jpe?g|gif)$/u.test(key) ? key : null;
   } catch { return null; }
 }
 async function cleanup(previous, current) {
@@ -28,7 +28,7 @@ async function cleanup(previous, current) {
   const old = urls(previous);
   const failures = [];
   for (const [provider, keyFor, previewFor] of [
-    ['arvan', arvanKeyFromUrl, key => key.replace(/\.webp$/, '-preview-64.webp')],
+    ['arvan', arvanKeyFromUrl, key => key.replace(/\.(?:webp|png|jpe?g|gif)$/, '-preview-64.webp')],
     ['cloudinary', keyFromUrl, key => `${key}-preview-64`],
   ]) {
     const retained = new Set(existing.map(keyFor).filter(Boolean));

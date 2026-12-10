@@ -156,6 +156,8 @@ async function recover(id, fetcher = fetch) {
     }
     record = await Game.findById(id).lean();
   }
+  const downloads = require('./gameDownload.service');
+  record.download_links = downloads.gameLinks(record, (await downloads.read(id)).find(row => !row.content_id));
   return { record, warnings };
 }
 module.exports = { recover, missingCloudImage };

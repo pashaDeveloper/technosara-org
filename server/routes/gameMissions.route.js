@@ -6,6 +6,8 @@ const wikiOrigins = new Map([
   ['red-dead-redemption-2', 'https://reddead.fandom.com'],
   ['ghost-of-tsushima', 'https://ghostfranchise.fandom.com'],
   ['the-witcher-3', 'https://witcher.fandom.com'],
+  ['gta-5', 'https://gta.wiki'],
+  ['gta-6', 'https://gta.wiki'],
 ]);
 const wikiImageGames = new Map([
   ['reddead', 'red-dead-redemption-2'],
@@ -15,6 +17,31 @@ const wikiImageGames = new Map([
 
 const guideOrigin = 'https://www.powerpyx.com';
 const admins = [verify, authorize('superAdmin', 'admin')];
+
+router.get('/guild-wars-2', ...admins, async (_req, res, next) => {
+  try {
+    const [quests, stories] = await Promise.all(['quests', 'stories'].map(async resource => {
+      const response = await fetch(`https://api.guildwars2.com/v2/${resource}?ids=all`, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error('Guild Wars 2 API unavailable');
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw new Error('Invalid Guild Wars 2 API response');
+      return rows;
+    }));
+    const personalStory = new Map(stories.filter(story => story.season === '215AAA0F-CDAC-4F93-86DA-C155A99B5784')
+      .map(story => [story.id, story]));
+    const data = quests.filter(quest => personalStory.has(quest.story) && quest.name)
+      .sort((a, b) => personalStory.get(a.story).order - personalStory.get(b.story).order || a.story - b.story || a.id - b.id)
+      .map((quest, index) => {
+        const story = personalStory.get(quest.story);
+        return { sourcePage: String(quest.id), title: quest.name, chapter: [story.name, ...(story.races || [])].join(' · '),
+          order: index + 1, description: (quest.goals || []).map(goal => goal.active).filter(Boolean).join('\n') };
+      });
+    res.json({ data });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
 
 router.get('/search', ...admins, async (req, res, next) => {
   const { title } = req.query;
@@ -58,9 +85,10 @@ router.post('/wiki-images', ...admins, async (req, res, next) => {
       pages.some(page => typeof page !== 'string' || !page.trim() || page.length > 200 || page.includes('|'))) {
     return res.sendStatus(400);
   }
+  const isGta = origin === 'https://gta.wiki';
   const url = new URL('/api.php', origin);
   url.search = new URLSearchParams({
-    action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '640', pilicense: 'any',
+    action: 'query', prop: 'pageimages', piprop: 'original', pilicense: 'any',
     titles: pages.join('|'), redirects: '1', format: 'json', formatversion: '2',
   });
   try {
@@ -69,14 +97,15 @@ router.post('/wiki-images', ...admins, async (req, res, next) => {
     const { query } = await response.json();
     if (!Array.isArray(query?.pages)) throw new Error('Invalid mission wiki image response');
     const aliases = new Map([...(query.normalized || []), ...(query.redirects || [])].map(({ from, to }) => [from, to]));
-    const imagePath = '/' + [...wikiImageGames].find(([, source]) => source === game)[0] + '/images/';
-    const images = new Map(query.pages.map(page => [page.title, page.thumbnail?.source]));
+    const imagePath = isGta ? '/images/' : '/' + [...wikiImageGames].find(([, source]) => source === game)[0] + '/images/';
+    const imageOrigin = isGta ? origin : 'https://static.wikia.nocookie.net';
+    const images = new Map(query.pages.map(page => [page.title, page.original?.source]));
     const data = new Map(pages.flatMap(page => {
       const normalized = aliases.get(page) || page;
       const source = images.get(aliases.get(normalized) || normalized);
       if (!source || !URL.canParse(source)) return [];
       const image = new URL(source);
-      return image.origin === 'https://static.wikia.nocookie.net' && image.pathname.startsWith(imagePath)
+      return image.origin === imageOrigin && image.pathname.startsWith(imagePath)
         ? [[page, image.href]] : [];
     }));
     if (game === 'red-dead-redemption-2') {
@@ -102,11 +131,11 @@ router.get('/image', async (req, res) => {
   if (!match) return res.sendStatus(400);
   const upstream = new URL(url);
   if (!upstream.pathname.startsWith('/' + match[1] + '/images/')) return res.sendStatus(400);
-  const referer = wikiOrigins.get(wikiImageGames.get(match[1]));
-  if (!referer) return res.sendStatus(400);
+  const source = require('../services/gameProtagonists.service').fandomImage(upstream);
+  if (!source) return res.sendStatus(400);
   try {
-    const response = await fetch(upstream, {
-      headers: { referer: referer + '/' }, redirect: 'error', signal: AbortSignal.timeout(10000),
+    const response = await fetch(source.url, {
+      headers: source.headers, redirect: 'error', signal: AbortSignal.timeout(10000),
     });
     const type = response.headers.get('content-type');
     if (!response.ok || !response.body || !/^image\/(?:webp|png|jpeg|gif|avif)$/i.test(type || '')) {
@@ -117,7 +146,7 @@ router.get('/image', async (req, res) => {
     const chunks = [];
     for await (const chunk of response.body) {
       size += chunk.length;
-      if (size > 5 * 1024 * 1024) return res.sendStatus(502);
+      if (size > 10 * 1024 * 1024) return res.sendStatus(502);
       chunks.push(chunk);
     }
     res.set({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });

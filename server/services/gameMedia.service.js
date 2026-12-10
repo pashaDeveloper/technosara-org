@@ -1,5 +1,6 @@
 const { productUrl } = require('./storeDescriptions.service');
 const { sonyCache } = require('./consoleDlc.service');
+const { steamId, details: steamDetails } = require('./steamDlc.service');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 function imageUrl(value) {
   if (typeof value !== 'string') return null;
@@ -53,7 +54,28 @@ function sonyImages(html, source) {
   }
   return { title, videos, card_images: unique(card), banner_images: unique(banner) };
 }
-async function read({ provider, url, media }, fetcher = fetch) {
+async function steamScreenshots(title, url, fetcher) {
+  let id = url && steamId(url);
+  if (url && !id) throw fail('نشانی بازی در Steam معتبر نیست.');
+  if (!id) {
+    if (typeof title !== 'string' || title.trim().length < 2 || title.length > 200) throw fail('نام بازی را وارد کنید.');
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const query = new URL('https://store.steampowered.com/api/storesearch/');
+    query.search = new URLSearchParams({ term: title.replace(/([a-z])(\d)/gi, '$1 $2').trim(), l: 'english', cc: 'us' });
+    const response = await fetcher(query.href, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+    if (!response.ok) throw fail('جست‌وجوی بازی در Steam انجام نشد.', 502);
+    const { items } = await response.json();
+    const matches = [...new Set((items || []).filter(row => normalize(row.name.replace(/[®™]/g, '')) === normalize(title.replace(/[®™]/g, '')))
+      .map(row => String(row.id)).filter(value => /^[1-9]\d{0,9}$/.test(value)))];
+    if (matches.length !== 1) return { screenshots: [], provider: 'steam' };
+    [id] = matches;
+  }
+  const game = await steamDetails(id, fetcher);
+  return { title: game.name, screenshots: game.type === 'game' ? unique((game.screenshots || []).map(row => row.path_full)) : [],
+    provider: 'steam', source_url: `https://store.steampowered.com/app/${id}/` };
+}
+async function read({ provider, url, media, title }, fetcher = fetch) {
+  if (provider === 'steam' && media === 'screenshots') return steamScreenshots(title, url, fetcher);
   const source = productUrl(provider, url);
   let response;
   try { response = await fetcher(source.request, { signal: AbortSignal.timeout(20000), redirect: 'error', headers: { Accept: provider === 'xbox' ? 'application/json' : 'text/html' } }); }

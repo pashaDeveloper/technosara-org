@@ -1,26 +1,24 @@
 const storage = require('../utils/imageUpload');
-const settingsService = require('./uploadSettings.service');
 const remote = require('./remoteImage.service');
-const compress = require('../utils/compressImage');
+const { validateImage } = require('../utils/compressImage');
 const slug = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'untitled';
 async function saveImage(doc, game, kind, title, field, sourceField, role = '', refreshSource) {
   const url = refreshSource || doc[field];
   if (!url || (!refreshSource && ['arvan', 'cloudinary'].some(provider => doc.image_storage?.[provider]?.image?.url === url))) return;
-  const settings = await settingsService.read();
   const maxBytes = kind === 'trophy' && /^https:\/\/images-eds-ssl\.xboxlive\.com\//i.test(url) ? 20 * 1024 * 1024 : undefined;
   const { buffer } = await remote.download(url, 0, maxBytes);
-  const { full, preview } = await compress(buffer, settings, false, false, maxBytes);
+  const { contentType } = await validateImage(buffer, false, maxBytes);
   const name = slug(title);
   const folder = `game/${slug(game.title || game.name)}/${kind}/${name}`;
   const filename = role ? `${role}-${name}` : name;
   const provider = storage.gameMediaProvider();
-  const copies = await storage.uploadPair(folder, full, preview, storage.createClients(provider), provider, undefined, filename);
+  const copies = await storage.uploadPair(folder, buffer, null, storage.createClients(provider), provider, undefined, filename, contentType);
   const saved = copies[provider];
   const previous = { [field]: doc[field], [sourceField]: doc[sourceField], preview_url: doc.preview_url, image_storage: doc.image_storage };
   if (refreshSource) previous.import_errors = doc.import_errors;
   try {
     if (refreshSource) await remote.download(saved.image.url);
-    doc[sourceField] = url; doc[field] = saved.image.url; doc.preview_url = saved.preview.url; doc.image_storage = copies;
+    doc[sourceField] = url; doc[field] = saved.image.url; doc.preview_url = ''; doc.image_storage = copies;
     if (refreshSource) doc.import_errors = (doc.import_errors || []).filter(error => error !== 'image');
     await doc.save();
   }

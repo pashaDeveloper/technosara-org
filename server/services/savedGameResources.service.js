@@ -1,16 +1,18 @@
 async function read(gameId) {
   const { completion } = require('./importCompletion');
   const contents = await require('../models/gameContent.model').find({ game_id: gameId }).lean();
-  const [products, groups, achievements, platforms] = await Promise.all([
+  const [products, groups, achievements, platforms, downloads] = await Promise.all([
     require('../models/storeProduct.model').find({ content_id: { $in: contents.map(row => row._id) } }).lean(),
     require('../models/achievementGroup.model').find({ game_id: gameId }).lean(),
     require('../models/achievement.model').find({ game_id: gameId }).lean(),
     require('../models/platform.model').find().select('code value short_name').lean(),
+    require('./gameDownload.service').read(gameId),
   ]);
   const dlc = products.map(row => {
     const content = contents.find(content => String(content._id) === String(row.content_id));
     const status = completion(content, 'dlc');
-    return { provider: row.provider, app_id: row.external_product_id, parent_app_id: content.source_data?.parent_app_id, title: content.title, image: content.image, url: row.store_url, content, price: row.price, ...status, state: status.complete ? 'done' : 'error' };
+    const download_links = downloads.find(item => String(item.content_id) === String(content._id))?.links;
+    return { provider: row.provider, app_id: row.external_product_id, parent_app_id: content.source_data?.parent_app_id, title: content.title, image: content.image, url: row.store_url, content, price: row.price, download_links, ...status, state: status.complete ? 'done' : 'error' };
   });
   const trophies = groups.map(group => {
     const platform = platforms.find(row => String(row._id) === String(group.platform_id));

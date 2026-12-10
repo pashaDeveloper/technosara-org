@@ -4,6 +4,7 @@ import { FiArrowLeft, FiArrowRight, FiAward, FiMinus, FiMonitor, FiPackage, FiPl
 import { FaPlaystation, FaXbox } from "react-icons/fa";
 import { asArray, formatNumber, imageUrl } from "./gameDetailMedia";
 import { gameCapabilityOptions } from "../gameCapabilityOptions";
+import GameDownloadBadges from "./GameDownloadBadges";
 
 const consoles = [["playstation", "PlayStation", FaPlaystation], ["xbox", "Xbox", FaXbox]];
 const medals = [["platinum", "پلاتین"], ["gold", "طلایی"], ["silver", "نقره‌ای"], ["bronze", "برنزی"]];
@@ -220,12 +221,12 @@ function Overview({ game, showTitle = true }) {
   );
 }
 
-function ResourceIcon({ item, trophy }) {
+function ResourceIcon({ item, trophy, alt = "" }) {
   const src = imageUrl(item.image || item.icon_url);
   const Icon = trophy ? FiAward : FiPackage;
   return (
     <span className={`relative grid shrink-0 place-items-center overflow-hidden bg-[var(--accent-dim)] text-xl text-neutral-500 ${resourcePhoto}`}>
-      {src ? <Image src={src} alt="" fill unoptimized className="object-cover" /> : <Icon aria-hidden="true" />}
+      {src ? <Image src={src} alt={alt} fill unoptimized className="object-cover" /> : <Icon aria-hidden="true" />}
     </span>
   );
 }
@@ -264,7 +265,7 @@ function trophyDetails(item) {
   ].filter(([, value]) => value);
 }
 
-function ResourceList({ rows, trophy, isXbox, page, setPage }) {
+function ResourceList({ rows, trophy, isXbox, page, setPage, gameTitle }) {
   if (!rows.length) {
     return (
       <>
@@ -332,7 +333,7 @@ function ResourceList({ rows, trophy, isXbox, page, setPage }) {
               <div className={resourceRow}>
                 <bdi dir="ltr" className={`min-w-[1rem] shrink-0 text-[11px] tabular-nums text-[var(--ink-3)] ${trophy ? "order-last text-left" : "text-right"}`}>#{start + index + 1}</bdi>
                 <div className="relative shrink-0">
-                  <ResourceIcon item={item} trophy={trophy} />
+                  <ResourceIcon item={item} trophy={trophy} alt={trophy ? "" : `تصویر بستهٔ الحاقی ${title || ""} برای بازی ${gameTitle}`.replace(/\s+/g, " ")} />
                   {trophy && !isXbox && <span className="absolute -bottom-1 -left-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-[var(--bg)] shadow-sm">
                     {grade && <span className="sr-only">{grade}</span>}
                     <TrophyCup grade={item.achievement_type} />
@@ -345,6 +346,7 @@ function ResourceList({ rows, trophy, isXbox, page, setPage }) {
                 </div>}
               </div>
               {details.length > 0 && <TrophyDetails title={title} fields={details} />}
+              {!trophy && <GameDownloadBadges links={item.download_links} />}
             </li>
           );
         })}
@@ -366,7 +368,7 @@ function ResourceList({ rows, trophy, isXbox, page, setPage }) {
   );
 }
 
-function Resources({ items, trophy }) {
+function Resources({ items, trophy, gameTitle }) {
   const [platform, setPlatform] = useState(() => consoles.find(([key]) => items.some(item => item.consoleFamilies?.includes(key)))?.[0] ?? "playstation");
   const [page, setPage] = useState(0);
   const rows = items.filter(item => item.consoleFamilies?.includes(platform));
@@ -374,7 +376,7 @@ function Resources({ items, trophy }) {
   return (
     <>
       <Segments label="پلتفرم" options={consoles} value={platform} onChange={key => { setPlatform(key); setPage(0); }} />
-      <ResourceList rows={rows} trophy={trophy} isXbox={isXbox} page={page} setPage={setPage} />
+      <ResourceList rows={rows} trophy={trophy} isXbox={isXbox} page={page} setPage={setPage} gameTitle={gameTitle} />
     </>
   );
 }
@@ -406,7 +408,7 @@ export function DesktopGameInfo({ game }) {
       </div>
       <section className="edge-game-info-card" aria-labelledby="desktop-game-dlc-title">
         <h3 id="desktop-game-dlc-title">بسته‌های الحاقی</h3>
-        <Resources items={asArray(game.dlc)} />
+        <Resources items={asArray(game.dlc)} gameTitle={game.title} />
       </section>
       <section className="edge-game-info-card" aria-labelledby="desktop-game-trophies-title">
         <h3 id="desktop-game-trophies-title">تروفی‌ها</h3>
@@ -455,7 +457,7 @@ export default function GameInfoSheet({ game }) {
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}
           className={tab === "info" ? "edge-mobile-specs-panel" : "p-2.5"}>
           {tab === "info" && <Overview game={game} showTitle={false} />}
-          {tab === "dlc" && <Resources key="dlc" items={asArray(game.dlc)} />}
+          {tab === "dlc" && <Resources key="dlc" items={asArray(game.dlc)} gameTitle={game.title} />}
           {tab === "trophies" && <Resources key="trophies" items={asArray(game.trophies)} trophy />}
           {tab === "system" && <System requirements={game.pc_requirements} />}
         </div>

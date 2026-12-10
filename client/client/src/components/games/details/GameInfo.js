@@ -61,7 +61,7 @@ function ResourceRowText({ title, description }) {
   );
 }
 
-function GameResources({ rows, trophies }) {
+function GameResources({ rows, trophies, gameTitle }) {
   const id = useId();
   const pageSize = 6;
   const [page, setPage] = useState(0);
@@ -104,7 +104,7 @@ function GameResources({ rows, trophies }) {
             return (
               <li className="edge-resource-row" key={item._id}>
                 <span className="edge-resource-badge" aria-hidden="true">
-                  {src ? <img src={src} alt="" loading="lazy" /> : trophies ? <FiAward /> : "DLC"}
+                  {src ? <img src={src} alt={trophies ? "" : `تصویر بستهٔ الحاقی ${title || ""} برای بازی ${gameTitle}`.replace(/\s+/g, " ")} loading="lazy" /> : trophies ? <FiAward /> : "DLC"}
                 </span>
                 {trophies ? (
                   <div className="edge-resource-copy">
@@ -179,7 +179,7 @@ export default function GameInfo({ game }) {
         )}
         <GameOffers offers={game.offers} />
       </section>
-      <GameResources rows={game.dlc} />
+      <GameResources rows={game.dlc} gameTitle={game.title} />
       <GameResources rows={game.trophies} trophies />
     </div>
   );

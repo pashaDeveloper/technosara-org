@@ -26,6 +26,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 
 app.use(['/api/stores', '/api/game-tags', '/api/game-modes', '/api/game-series', '/api/collections', '/api/genres', '/api/platforms', '/api/companies', '/api/people', '/api/brands'], express.json({ limit: '8mb' }));
+app.use(['/api/admin/me', '/api/admin/update-information', '/api/admin/account/me', '/api/admin/sign-up', '/api/admin/setup/2', '/api/admin/account/register'], express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '512kb' }));
 app.use(express.urlencoded({ extended: true }));
 

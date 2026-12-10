@@ -85,7 +85,7 @@ test('catalog list contract, search, status, pagination and multipart editing', 
   assert.equal(companies.length, 2);
   assert.notEqual(companies[0].slug, companies[1].slug);
   assert.match(companies[0].logo, /^https:\/\/arvan.example.com\/company\//);
-  assert.match(companies[0].preview_url, /preview-64.webp$/);
+  assert.equal(companies[0].preview_url, '');
   assert.equal(companies[0].status, 'active');
   assert.equal((await request(`/companies/${companies[0]._id}`, 'PATCH', { name: 'Renamed Company', english_name: 'Renamed Company', slug: 'renamed-company', country_code: 'JP' })).status, 200);
   const editedCompany = (await request(`/companies/${companies[0]._id}`)).body.data;

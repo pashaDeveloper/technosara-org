@@ -31,7 +31,7 @@ function providers(selection) {
     },
     cloudinary: {
       put: (key, body, contentType = 'image/webp') => new Promise((resolve, reject) => {
-        const publicId = key.replace(/\.(?:webp|mp4)$/, '');
+        const publicId = key.replace(/\.(?:webp|png|jpe?g|gif|mp4)$/, '');
         const resourceType = contentType.startsWith('video/') ? 'video' : 'image';
         const stream = cloudinary.uploader.upload_stream({ public_id: publicId, asset_folder: publicId.slice(0, publicId.lastIndexOf('/')), resource_type: resourceType, overwrite: false, timeout: 60000 }, (error, result) => {
           if (error) return reject(error);
@@ -42,7 +42,7 @@ function providers(selection) {
       }),
       async remove(key) {
         const resourceType = key.endsWith('.mp4') ? 'video' : 'image';
-        const result = await cloudinary.uploader.destroy(key.replace(/\.(?:webp|mp4)$/, ''), { resource_type: resourceType, invalidate: true });
+        const result = await cloudinary.uploader.destroy(key.replace(/\.(?:webp|png|jpe?g|gif|mp4)$/, ''), { resource_type: resourceType, invalidate: true });
         if (!['ok', 'not found'].includes(result?.result)) throw new Error('Cloudinary image deletion failed');
         return result;
       },
@@ -52,17 +52,18 @@ function providers(selection) {
 }
 
 // Wait for every upload before rollback: late successes must not leave partial copies.
-async function uploadPair(folder, full, preview, clients, selection = 'both', track, name = '') {
+async function uploadPair(folder, full, preview, clients, selection = 'both', track, name = '', contentType = 'image/webp') {
   if (!['arvan', 'cloudinary', 'both'].includes(selection)) throw new Error('Invalid storage provider');
   clients ||= providers(selection);
   if (selection !== 'both') clients = { [selection]: clients[selection] };
   const version = (name ? name + '-' : '') + randomBytes(9).toString('base64url');
+  const extension = contentType.split('/')[1];
   const jobs = Object.entries(clients).flatMap(([provider, client]) => [
-    { provider, client, variant: 'image', key: `${folder}/${version}.webp`, body: full },
+    { provider, client, variant: 'image', key: `${folder}/${version}.${extension}`, body: full, contentType },
     { provider, client, variant: 'preview', key: `${folder}/${version}-preview-64.webp`, body: preview },
   ].filter(job => job.body != null));
   if (track) jobs.forEach(job => track(() => job.client.remove(job.key)));
-  const results = await Promise.allSettled(jobs.map(job => job.client.put(job.key, job.body)));
+  const results = await Promise.allSettled(jobs.map(job => job.client.put(job.key, job.body, job.contentType)));
   if (results.some(result => result.status === 'rejected')) {
     // Also remove attempted keys: a timed-out request may have reached storage.
     const cleanup = await Promise.allSettled(jobs.map(job => job.client.remove(job.key)));
@@ -89,7 +90,7 @@ async function uploadPair(folder, full, preview, clients, selection = 'both', tr
 
 
 const multer = require("multer");
-const compressImage = require('./compressImage');
+const { validateImage } = require('./compressImage');
 const uploadSettings = require('../services/uploadSettings.service');
 
 
@@ -170,26 +171,24 @@ module.exports = function imageUpload(folder, provider) {
             files.push({ buffer: Buffer.from(match[2], "base64") });
           }
           if (!files.length) continue;
-          settings ||= req[uploadState].settings ||= await uploadSettings.read();
           const gameTitle = String(req.body.gameTitle || '').trim();
           if (folder === 'games' && !gameTitle) throw badRequest('نام بازی را پیش از آپلود وارد کنید.');
           req[uploadState].sources[field.name] = files;
           req.uploadedFiles[field.name] ||= [];
           for (const [index, file] of files.entries()) {
             if (folder === 'games' && ['video', 'trailer', 'gameplay', 'micro_trailer'].includes(field.name)) {
+              settings ||= req[uploadState].settings ||= await uploadSettings.read();
               const uploaded = await module.exports.uploadVideo(file, gameTitle, field.name, settings, track, provider);
               req.uploadedFiles[field.name][index] = uploaded;
               req.body[field.name] = uploaded.url;
               continue;
             }
             if (file.buffer.length > MAX_BYTES) throw badRequest("Image exceeds 5 MB");
-            let full, preview, previewDimensions;
+            let contentType;
             try {
               const animated = folder === 'games' && field.name === 'detail_gif';
-              const detailBanner = folder === 'games' && field.name === 'detail_banner';
-              ({ full, preview } = await compressImage(file.buffer, settings, animated, folder === 'games', MAX_BYTES, detailBanner));
+              ({ contentType } = await validateImage(file.buffer, animated, MAX_BYTES));
             } catch { throw badRequest(field.name === 'detail_gif' ? 'فایل باید GIF یا WebP متحرک معتبر و حداکثر ۱۵۰ فریم باشد.' : 'Image must be a valid PNG, JPEG or WebP'); }
-            previewDimensions = await require('sharp')(preview).metadata();
             if (folder === 'games' && field.name === 'screenshot' &&
                 await require('./gameScreenshots').isPortrait(file.buffer)) {
               throw badRequest('تصویر عمودی برای گالری مجاز نیست.');
@@ -202,13 +201,12 @@ module.exports = function imageUpload(folder, provider) {
             const gameTypes = { thumbnail: 'card', detail_banner: 'cover', detail_poster: 'poster', detail_gif: 'animated', screenshot: 'screenshot', cover: 'cover', logo: 'logo' };
             const role = gameTypes[field.name] || field.name;
             const path = folder === 'games' ? `game/${slug}${role === 'screenshot' ? '/screenshot' : ''}` : `${folder}/${slug}/${field.name}`;
-            const copies = { ...previous?.copies, ...await module.exports.uploadPair(path, full, preview, clients, provider, track, folder === 'games' ? role : '') };
+            const copies = { ...previous?.copies, ...await module.exports.uploadPair(path, file.buffer, null, clients, provider, track, folder === 'games' ? role : '', contentType) };
             const primary = copies.arvan || copies.cloudinary;
             const uploaded = {
               url: primary.image.url, key: primary.image.key, public_id: primary.image.key,
               storage: copies.arvan ? "arvan" : "cloudinary", copies,
-              original_bytes: file.buffer.length, bytes: full.length,
-              ...(primary.preview ? { blur: { url: primary.preview.url, public_id: primary.preview.key, width: previewDimensions.width, height: previewDimensions.height, amount: settings.blur } } : {}),
+              original_bytes: file.buffer.length, bytes: file.buffer.length,
             };
             req.uploadedFiles[field.name][index] = uploaded;
             if (field.name === "avatar") {
@@ -217,8 +215,8 @@ module.exports = function imageUpload(folder, provider) {
             } else {
               req.body[field.name] = uploaded.url;
               if (folder === 'platform') {
-                if (field.name === 'thumbnail') req.uploadedImageValues.preview = primary.preview.url;
-              } else req.uploadedImageValues = { preview_url: primary.preview.url, image_storage: copies };
+                if (field.name === 'thumbnail') req.uploadedImageValues.preview = '';
+              } else req.uploadedImageValues = { preview_url: '', image_storage: copies };
             }
           }
         }
@@ -251,13 +249,14 @@ module.exports.uploadVideo = async function (file, title, kind, settings, track,
   const prefix = ['gameplay', 'trailer'].includes(kind) ? `${slug}-${videoName}` : videoName;
   const key = `game/${slug}/${prefix}-${randomBytes(9).toString('base64url')}`;
   const { video, preview } = await require('./prepareUploadVideo')(file.buffer, settings);
+  const { width, height } = await require('sharp')(preview).metadata();
   const videoKey = `${key}.mp4`;
-  const previewKey = `${key}-preview.webp`;
+  const previewKey = `${key}-preview.png`;
   track(() => client.remove(videoKey));
   track(() => client.remove(previewKey));
   const results = await Promise.allSettled([
     client.put(videoKey, video, 'video/mp4'),
-    client.put(previewKey, preview),
+    client.put(previewKey, preview, 'image/png'),
   ]);
   if (results.some(result => result.status === 'rejected')) {
     const missing = results.some(result => result.status === 'rejected' && isMissingBucket(result.reason));
@@ -266,7 +265,7 @@ module.exports.uploadVideo = async function (file, title, kind, settings, track,
   const [full, poster] = results.map(result => result.value);
   return { url: full.url, key: full.key, public_id: full.key, storage: destination, resource_type: 'video',
     bytes: video.length, original_bytes: file.buffer.length,
-    blur: { url: poster.url, public_id: poster.key, width: settings.previewSize, height: settings.previewSize, amount: settings.blur } };
+    blur: { url: poster.url, public_id: poster.key, width, height, amount: 0 } };
 };
 
 // Call only after the database write and upload commit have succeeded.

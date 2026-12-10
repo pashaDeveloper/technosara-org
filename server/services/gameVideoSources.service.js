@@ -1,10 +1,19 @@
 const steam = require('./steamDlc.service');
 const gamebrain = require('./gamebrain.service');
 const { read: readStoreMedia } = require('./gameMedia.service');
-const { productUrl, selectTitle } = require('./storeDescriptions.service');
+const { productUrl, selectTitle, suggestTitles } = require('./storeDescriptions.service');
 
 const videoKey = require('../utils/gameVideoKey');
 const { steamStreamUrl } = require('./steamVideoDownload.service');
+const compactTitle = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const videoKind = label => /\bgame[ _-]?play\b|\bwalkthrough\b/i.test(label) ? 'gameplay'
+  : /\btrailer\b|\bteaser\b/i.test(label) ? 'trailer' : null;
+const publisherVideos = new Map([
+  ['farcry6', [
+    { id: 'SvdjtwJNrOo', title: 'Far Cry 6 Worldwide Gameplay Reveal', provider: 'Ubisoft', kind: 'gameplay' },
+    { id: 'AgO8WbvZm_4', title: 'Far Cry 6 Official Story Trailer', provider: 'Ubisoft', kind: 'trailer' },
+  ]],
+]);
 
 function candidate(value, title, provider, kind, cover) {
   const input = typeof value === 'string' ? value : value?.url;
@@ -38,7 +47,7 @@ async function read({ kind, title, gamebrain_id, store_urls = [], exclude_urls =
       candidate(data.trailer, null, 'GameBrain', 'trailer'),
       ...rows.flatMap(row => {
         const label = [row?.type, row?.title, row?.name].filter(Boolean).join(' ');
-        const type = /\bgameplay\b/i.test(label) ? 'gameplay' : /\btrailer\b/i.test(label) ? 'trailer' : null;
+        const type = videoKind(label);
         return type ? [candidate(row, row.title || row.name, 'GameBrain', type)] : [];
       }),
       candidate(data.micro_trailer, 'Micro trailer', 'GameBrain', 'trailer'),
@@ -50,33 +59,63 @@ async function read({ kind, title, gamebrain_id, store_urls = [], exclude_urls =
     if (!ids.length) {
       const result = await steam.read(`storesearch/?term=${encodeURIComponent(title.trim())}`);
       const options = (result.items || []).map(row => ({ title: row.name, url: `https://store.steampowered.com/app/${row.id}/` }));
-      ids.push(steam.steamId(selectTitle(options, title).url));
+      const exact = options.filter(row => compactTitle(row.title) === compactTitle(title));
+      ids.push(steam.steamId(selectTitle(exact.length === 1 ? exact : options, exact.length === 1 ? exact[0].title : title).url));
     }
     if (ids.length !== 1 || !ids[0]) return [];
     const product = await steam.details(ids[0]);
     if (product.type !== 'game') return [];
     return (product.movies || []).map(row => candidate(
       row.mp4?.max || row.mp4?.['480'] || row.webm?.max || row.webm?.['480'] || row.hls_h264 || row.dash_h264,
-      row.name, 'Steam', /\bgameplay\b/i.test(row.name) ? 'gameplay' : 'trailer', row.thumbnail,
+      row.name, 'Steam', videoKind(row.name) || 'trailer', row.thumbnail,
     )).filter(Boolean);
   };
 
   const stores = ['xbox', 'sony'].flatMap(provider => {
-    const url = store_urls.find(value => {
+    const urls = [...new Set(store_urls)].filter(value => {
       try { productUrl(provider, value); return true; } catch { return false; }
     });
-    return url ? [{ provider, url }] : [];
+    return urls.slice(0, 3).map(url => ({ provider, url }));
   });
-  const consoleVideos = stores.map(async ({ provider, url }) => {
+  const consoleVideos = async ({ provider, url }) => {
     const { videos } = await readStoreMedia({ provider, url, media: 'video' });
     return videos.flatMap(row => {
       const label = [row.role, row.title].filter(Boolean).join(' ');
-      const category = /game[ _-]?play/i.test(label) ? 'gameplay' : /trailer/i.test(label) ? 'trailer' : null;
+      const category = videoKind(label);
       return category ? [candidate(row.url, row.title, provider === 'sony' ? 'PlayStation' : 'Xbox', category, row.thumbnail)].filter(Boolean) : [];
     });
-  });
-  const results = await Promise.allSettled([...consoleVideos, source(), storefront()]);
-  const videos = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  };
+  const discoverConsoles = async () => {
+    const missing = ['xbox', 'sony'].filter(provider => !stores.some(store => store.provider === provider));
+    if (!missing.length) return [];
+    const matches = await suggestTitles(title);
+    const selected = missing.flatMap(provider => {
+      const exact = matches.filter(row => row.provider === provider && compactTitle(row.title) === compactTitle(title));
+      return exact.slice(0, 2);
+    });
+    const results = await Promise.allSettled(selected.map(consoleVideos));
+    return results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  };
+  const youtube = async () => {
+    const key = process.env.YOUTUBE_API_KEY?.trim();
+    if (!key) return [];
+    const url = new URL('https://youtube.googleapis.com/youtube/v3/search');
+    url.search = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '12', videoEmbeddable: 'true',
+      safeSearch: 'strict', q: `${title} ${kind === 'trailer' ? 'official trailer' : 'gameplay'}` });
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error', headers: { 'X-Goog-Api-Key': key } });
+    if (!response.ok) return [];
+    const { items } = await response.json();
+    return (items || []).flatMap(row => {
+      const id = row.id?.videoId;
+      const name = row.snippet?.title;
+      if (!/^[\w-]{11}$/.test(id || '') || videoKind(name) !== kind || !compactTitle(name).includes(compactTitle(title))) return [];
+      return [candidate(`https://www.youtube.com/watch?v=${id}`, name, 'YouTube', kind, row.snippet?.thumbnails?.high?.url)].filter(Boolean);
+    });
+  };
+  const results = await Promise.allSettled([...stores.map(consoleVideos), discoverConsoles(), source(), storefront(), youtube()]);
+  const official = (publisherVideos.get(compactTitle(title)) || []).map(row =>
+    candidate(`https://www.youtube.com/watch?v=${row.id}`, row.title, row.provider, row.kind));
+  const videos = [...official, ...results.flatMap(result => result.status === 'fulfilled' ? result.value : [])];
   const unique = new Map();
   for (const video of videos) {
     const previous = unique.get(video.key);

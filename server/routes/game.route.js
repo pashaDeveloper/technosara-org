@@ -4,6 +4,61 @@ const authorize = require("../middleware/authorize.middleware");
 const gameController = require("../controllers/game.controller");
 
 const router = express.Router();
+router.get('/xbox-download-titles', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const { title } = req.query;
+  if (typeof title !== 'string' || title.trim().length < 2 || title.length > 200) return res.sendStatus(400);
+  try {
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const query = normalize(title);
+    const rows = await require('../services/storeDescriptions.service').xboxTitleRows(title, fetch);
+    const candidates = rows.filter(row => {
+      const name = normalize(row.title);
+      return name === query || name.startsWith(query + ' ');
+    }).map(row => ({ title: row.title, id: new URL(row.url).pathname.split('/').at(-1).toUpperCase() }));
+    res.json({ data: [...new Map(candidates.map(row => [row.id, row])).values()].slice(0, 20) });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
+router.get('/playstation-downloads', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const { title } = req.query;
+  if (typeof title !== 'string' || !title.trim() || title.length > 200) return res.sendStatus(400);
+  try {
+    const { downloads, dlc } = await require('../services/psxhub.service').lookup(title);
+    res.json({ data: [...downloads, ...dlc.flatMap(addon => addon.links.map(link => ({
+      ...link, kind: 'dlc', title: addon.title, platform: addon.platform, region: addon.region, gameCode: addon.gameCode, version: addon.version,
+    })))] });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
+router.get('/xbox-downloads', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const { productId, market = 'GB' } = req.query;
+  if (typeof productId !== 'string' || !/^[A-Z0-9]{12}$/i.test(productId) || !['GB', 'US'].includes(market)) {
+    return res.sendStatus(400);
+  }
+  try {
+    res.json({ data: await require('../services/xboxDownloads.service').lookup(productId.toUpperCase(), market) });
+  } catch (error) {
+    error.status = 502;
+    next(error);
+  }
+});
+router.get('/protagonists/:id/images', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const { id } = req.params;
+  const { title } = req.query;
+  if (!/^Q[1-9]\d{0,14}$/.test(id) || typeof title !== 'string' || title.length > 200) return res.sendStatus(400);
+  try { res.json({ data: await require('../services/gameProtagonists.service').suggestions(id, title) }); }
+  catch (error) { error.status = 502; next(error); }
+});
+router.get('/protagonists', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const { title } = req.query;
+  if (typeof title !== 'string' || !title.trim() || title.length > 200) return res.sendStatus(400);
+  try { res.json({ data: await require('../services/gameProtagonists.service').lookup(title) }); }
+  catch (error) { error.status = 502; next(error); }
+});
 router.use('/missions/source', require('./gameMissions.route'));
 router.get('/:id/resources', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   try { res.json({ data: await require('../services/savedGameResources.service').read(req.params.id) }); }
@@ -151,6 +206,16 @@ router.post(
   authorize("superAdmin", "admin"),
   identity,
   gameController.addGame,
+);
+router.patch(
+  "/:id/publication-status",
+  verify,
+  authorize("superAdmin", "admin"),
+  identity,
+  async (req, res, next) => {
+    try { await require('../services/game.service').updatePublicationStatus(req, res); }
+    catch (error) { next(error); }
+  },
 );
 router.patch(
   "/:id",
