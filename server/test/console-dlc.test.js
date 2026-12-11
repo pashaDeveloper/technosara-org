@@ -55,6 +55,30 @@ test('discovers real-shaped Xbox and Sony responses independently of Steam', asy
   assert.equal(result.items[0].image, 'https://example.com/box');
   assert.ok(calls.every(call => !call.u.hostname.includes('steam')));
 });
+test('PSXHub suggests related titles and adds DLC only for the chosen title alongside official results', async () => {
+  const addonId = 'UP1004-PPSA03420_00-ADDITIONALPACK00';
+  const otherId = 'UP1004-PPSA03420_00-OTHEREDITIONPACK';
+  const addon = id => ({ title: id, pieces: [{ url: `https://gst.prod.dl.playstation.net/${id}.pkg` }] });
+  const game = (title, id) => ({
+    title, console: 'PS5', region: 'US', gameTitle: 'PPSA03420',
+    latestVersionPieces: [{ url: `https://gst.prod.dl.playstation.net/${encodeURIComponent(title)}.pkg` }],
+    dlcList: [addon(id)],
+  });
+  const official = fixture();
+  const fetcher = (url, options) => new URL(url).hostname === 'psxhub.ir'
+    ? Promise.resolve(Response.json({ games: [game('Example Game', addonId), game('Example Game Deluxe', otherId)] }))
+    : official.fetcher(url, options);
+  const psxhub = require('../services/psxhub.service');
+  const suggestions = await psxhub.lookup('Example Game', fetcher, { suggest: true });
+  assert.deepEqual(suggestions.downloads.map(row => row.title), ['Example Game', 'Example Game Deluxe']);
+  const result = await service.discoverDraft({ ...input, title: 'Example Game', psxhub_title: 'Example Game' }, fetcher);
+  assert.deepEqual(result.items.map(row => row.app_id), [childId, sonyId, addonId]);
+  const preview = await service.previewOne({
+    ...input, title: 'Example Game', psxhub_title: 'Example Game',
+    provider: 'playstation', app_id: addonId, parent_app_id: 'PPSA03420',
+  }, fetcher);
+  assert.equal(preview.raw.downloads[0].filename, `${addonId}.pkg`);
+});
 test('Xbox follows continuation tokens and rejects silently truncated or failed channels', async () => {
   const key = `ProductAddOns_${parentId}`, source = service.sourceLink(input.official_stores[0].url);
   const { fetcher } = fixture({ xboxPages: {

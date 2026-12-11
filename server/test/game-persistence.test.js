@@ -1,6 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Game=require('../models/game.model');
+const GameProtagonists=require('../models/gameProtagonists.model');
+const characterRecords=require('../services/gameProtagonistRecords.service');
 const autosave=require('../services/gameAutosave.service');
 const recovery=require('../services/gameRecovery.service');
 const id='507f1f77bcf86cd799439011';
@@ -28,8 +30,54 @@ function fixture(t,values){
   const state={_id:id,title:'Game',developer_ids:[id],...values};const writes=[];
   t.mock.method(Game,'findById',()=>({lean:async()=>structuredClone(state)}));
   t.mock.method(Game,'updateOne',async(filter,update)=>{writes.push({filter,update});Object.assign(state,update.$set);return {modifiedCount:1};});
+  t.mock.method(GameProtagonists,'findById',()=>({lean:async()=>null}));
+  t.mock.method(require('../services/gameDownload.service'),'read',async()=>[]);
   return {state,writes};
 }
+test('character autosave replaces the separate list and clears the legacy field after writing', async t => {
+  const existing = Game.hydrate({ _id: id, protagonists: [{ id: 'Q1', name: 'Old' }] });
+  t.mock.method(Game, 'findById', async () => existing);
+  const gameWrite = t.mock.method(Game, 'updateOne', async () => {});
+  const writes = [];
+  t.mock.method(GameProtagonists, 'updateOne', async (filter, update, options) => {
+    assert.equal(String(filter._id), id);
+    assert.deepEqual(options, { upsert: true, runValidators: true });
+    writes.push(update.$set.protagonists);
+  });
+  t.mock.method(Game.collection, 'updateOne', async (filter, update) => {
+    assert.equal(String(filter._id), id);
+    assert.deepEqual(update, { $unset: { protagonists: '' } });
+    writes.push('legacy removed');
+  });
+  const characters = [{ id: 'Q2', name: 'New', role: 'protagonist' }];
+  assert.deepEqual(await autosave.save(id, { protagonists: characters }), { saved: true, protagonists: characters });
+  assert.deepEqual(await autosave.save(id, { protagonists: [] }), { saved: true, protagonists: [] });
+  assert.deepEqual(writes, [characters, 'legacy removed', [], 'legacy removed']);
+  assert.equal(gameWrite.mock.callCount(), 0);
+  await assert.rejects(autosave.save(id, { protagonists: [{ id: 'invalid' }] }), { status: 400 });
+});
+test('legacy character migration preserves a newer empty list and keeps legacy data on failure', async t => {
+  const protagonists = [{ id: 'Q1', name: 'Old', role: 'protagonist' }];
+  const game = { _id: id, protagonists };
+  assert.equal(Game.schema.path('protagonists'), undefined);
+  let stored;
+  const upsert = t.mock.method(GameProtagonists, 'findOneAndUpdate', (filter, update, options) => ({ lean: async () => {
+    assert.deepEqual(filter, { _id: id });
+    assert.deepEqual(options, { upsert: true, new: true });
+    stored ??= update.$setOnInsert;
+    return stored;
+  } }));
+  const removeLegacy = t.mock.method(Game.collection, 'updateOne', async (filter, update) => {
+    assert.deepEqual(filter, { _id: id, protagonists });
+    assert.deepEqual(update, { $unset: { protagonists: '' } });
+  });
+  assert.deepEqual(await characterRecords.read(game), protagonists);
+  stored = { protagonists: [] };
+  assert.deepEqual(await characterRecords.read(game), []);
+  upsert.mock.mockImplementation(() => ({ lean: async () => { throw new Error('Unavailable'); } }));
+  await assert.rejects(characterRecords.read(game), /Unavailable/);
+  assert.equal(removeLegacy.mock.callCount(), 2);
+});
 test('opening an existing game migrates legacy requirements to named fields once', async t => {
   const legacy = {
     minimum: [

@@ -1,7 +1,7 @@
 import GameMissions from './GameMissions';
 import GameProtagonists from './GameProtagonists';
 import GameDownloadLinks from './GameDownloadLinks';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
 import { Controller, useForm } from 'react-hook-form';
@@ -62,6 +62,11 @@ export default function GameForm({ record, isLoading, onSubmit }) {
 
 
   const aliasTitle = watch('title');
+  const [storySearch, setStorySearch] = useState(null);
+  const storySearchTitle = storySearch?.gameTitle === aliasTitle ? storySearch.value : '';
+  const [psxhubSelection, setPsxhubSelection] = useState(null);
+  const psxhubTitle = psxhubSelection?.gameTitle === aliasTitle ? psxhubSelection.title : '';
+  const choosePsxhubTitle = useCallback(title => setPsxhubSelection({ gameTitle: aliasTitle, title }), [aliasTitle]);
   const previousGeneratedAliases = useRef([]);
   useEffect(() => {
     if (isLoading || !aliasTitle?.trim()) return;
@@ -134,6 +139,7 @@ export default function GameForm({ record, isLoading, onSubmit }) {
   const savedId = storedGame?._id;
   const autoFetch = true;
   const storedResources = storedGame?.saved_resources || {};
+  const storedDlc = storedResources.dlc || [];
   const [previewTrophies, setPreviewTrophies] = useState(null);
   const [previewDlc, setPreviewDlc] = useState(null);
   useEffect(() => { setPreviewTrophies(null); setPreviewDlc(null); }, [savedId]);
@@ -535,6 +541,7 @@ export default function GameForm({ record, isLoading, onSubmit }) {
           <div className="mt-4 space-y-3">
             <Controller name="download_links" control={control} render={({ field }) => (
               <GameDownloadLinks key={savedId || 'new'} title={watch('title')} value={field.value} onChange={field.onChange}
+                psxhubTitle={psxhubTitle} onPsxhubTitleChange={choosePsxhubTitle}
                 savedLinks={persistence.savedDownloadLinks}
                 saveDownloads={savedId ? persistence.saveDownloads : undefined} productId={watch('xbox_product_id')} ready={!busy && !persistence.recovering}
                 selectedIds={watch('platform_ids') || []} platforms={platforms.data?.data || []} />
@@ -547,15 +554,22 @@ export default function GameForm({ record, isLoading, onSubmit }) {
       <GamebrainSimilar key={watch('id')} gamebrainId={watch('id')} value={field.value} onChange={field.onChange} disabled={busy || persistence.recovering} />
     )} />
     <GameCapabilities officialStores={resourceStores} offers={resourceOffers} autoFetch={autoFetch && !persistence.recovering} control={control} getValues={getValues} setValue={setValue} watch={watch} providerGame={lookup.game} storedGame={storedGame} modes={modes} platforms={platforms} disabled={busy} onBusyChange={setCapabilityLoading} />
-    <GameDlcImport onPreviewChange={setPreviewDlc} autoFetch={autoFetch && !persistence.recovering && (!storedResources.dlc?.length || !storedResources.dlc.some(item => item.provider === 'playstation') || (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedResources.dlc.some(item => item.provider === 'xbox')))} storedItems={storedResources.dlc || []} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
+    <GameDlcImport onPreviewChange={setPreviewDlc}
+      autoFetch={autoFetch && !persistence.recovering && (
+        !storedDlc.some(item => item.provider === 'playstation') ||
+        storedDlc.some(item => item.provider === 'xbox' && !item.download_links?.length) ||
+        (/xbox\.com/i.test(`${resourceStores} ${watch('offers')}`) && !storedDlc.some(item => item.provider === 'xbox'))
+      )}
+      storedItems={storedDlc} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} psxhubTitle={psxhubTitle} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
     <GameTrophies onPreviewChange={setPreviewTrophies} autoFetch={autoFetch && !persistence.recovering && (!storedResources.trophies?.length || resourceSourceSelected)} storedLists={storedResources.trophies || []} ref={trophies} gameId={savedId} title={watch('title')} apiStores={apiStores} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setTrophyBusy} disabled={busy} />
     <div className="space-y-2">
-    <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={watch('title')} value={watch('missions')} disabled={busy || persistence.recovering}
+    <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={aliasTitle} searchTitle={storySearchTitle}
+      onSearchTitleChange={value => setStorySearch({ gameTitle: aliasTitle, value })} value={watch('missions')} disabled={busy || persistence.recovering}
       alternateTitles={watch('alternate_titles')} missionSource={watch('missionSource')} onImport={(missions, missionSource) => {
         setValue('missionSource', missionSource, { shouldDirty: true });
         setValue('missions', missions, { shouldDirty: true });
       }} />
-    <GameProtagonists gameId={savedId} title={watch('title')} alternateTitles={watch('alternate_titles')} value={watch('protagonists')}
+    <GameProtagonists key={'characters:' + (savedId || 'new')} gameId={savedId} title={aliasTitle} searchTitle={storySearchTitle.trim()} alternateTitles={watch('alternate_titles')} value={watch('protagonists')}
       disabled={busy || persistence.recovering} onImport={value => setValue('protagonists', value, { shouldDirty: true })} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">

@@ -16,7 +16,7 @@ test('game deletion permanently deletes its media and platform links before dele
   t.mock.method(catalog, 'assertDeletable', async (Model, value, options) => {
     assert.equal(Model, Game);
     assert.equal(value, id);
-    assert.deepEqual(options, { cascadingModels: ['Media', 'GamePlatform'] });
+    assert.deepEqual(options, { cascadingModels: ['Media', 'GamePlatform', 'GameDownloadLinks', 'GameProtagonists'] });
   });
   t.mock.method(Game, 'findById', async () => ({ _id: id }));
   t.mock.method(Media, 'deleteMany', async filter => {
@@ -32,9 +32,14 @@ test('game deletion permanently deletes its media and platform links before dele
     assert.deepEqual(calls, ['media', 'platform links']);
     return { _id: id };
   });
+  t.mock.method(require('../models/gameDownloadLinks.model'), 'deleteMany', async () => {});
+  const deleteCharacters = t.mock.method(require('../models/gameProtagonists.model'), 'deleteOne', async filter => {
+    assert.deepEqual(filter, { _id: id });
+  });
   const res = response();
   await deleteGame({ params: { id } }, res);
   assert.equal(res.code, 200);
+  assert.equal(deleteCharacters.mock.callCount(), 1);
 });
 
 test('blocked or missing games do not delete media', async t => {

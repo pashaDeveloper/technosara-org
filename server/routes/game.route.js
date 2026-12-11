@@ -5,29 +5,37 @@ const gameController = require("../controllers/game.controller");
 
 const router = express.Router();
 router.get('/xbox-download-titles', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
-  const { title } = req.query;
-  if (typeof title !== 'string' || title.trim().length < 2 || title.length > 200) return res.sendStatus(400);
+  const { title, productId } = req.query;
+  if ((!title && !productId) || (title !== undefined && (typeof title !== 'string' || title.trim().length < 2 || title.length > 200)) ||
+      (productId !== undefined && (typeof productId !== 'string' || !/^[A-Z0-9]{12}$/i.test(productId)))) return res.sendStatus(400);
   try {
     const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    const query = normalize(title);
-    const rows = await require('../services/storeDescriptions.service').xboxTitleRows(title, fetch);
-    const candidates = rows.filter(row => {
-      const name = normalize(row.title);
-      return name === query || name.startsWith(query + ' ');
-    }).map(row => ({ title: row.title, id: new URL(row.url).pathname.split('/').at(-1).toUpperCase() }));
-    res.json({ data: [...new Map(candidates.map(row => [row.id, row])).values()].slice(0, 20) });
+    const query = normalize(title || '');
+    const [search, bundle] = await Promise.allSettled([
+      title ? require('../services/storeDescriptions.service').xboxTitleRows(title, fetch) : [],
+      productId ? require('../services/xboxDownloads.service').bundleTitles(productId.toUpperCase()) : [],
+    ]);
+    if ((!title || search.status === 'rejected') && bundle.status === 'rejected') throw bundle.reason;
+    if (search.status === 'rejected' && !bundle.value.length) throw search.reason;
+    const candidates = (search.value || []).map(row => ({
+      title: row.title, id: new URL(row.url).pathname.split('/').at(-1).toUpperCase(),
+    })).filter(row => /^[A-Z0-9]{12}$/.test(row.id)).sort((a, b) =>
+      Number(normalize(b.title).startsWith(query)) - Number(normalize(a.title).startsWith(query)));
+    const results = [...new Map([...candidates, ...(bundle.value || [])].map(row => [row.id, row])).values()];
+    res.json({ data: results.sort((a, b) => Number(Boolean(b.bundleId)) - Number(Boolean(a.bundleId))).slice(0, 20),
+      partial: search.status === 'rejected' || bundle.status === 'rejected' });
   } catch (error) {
     error.status = 502;
     next(error);
   }
 });
 router.get('/playstation-downloads', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
-  const { title } = req.query;
+  const { title, suggest } = req.query;
   if (typeof title !== 'string' || !title.trim() || title.length > 200) return res.sendStatus(400);
   try {
-    const { downloads, dlc } = await require('../services/psxhub.service').lookup(title);
+    const { downloads, dlc } = await require('../services/psxhub.service').lookup(title, fetch, { suggest: suggest === '1' });
     res.json({ data: [...downloads, ...dlc.flatMap(addon => addon.links.map(link => ({
-      ...link, kind: 'dlc', title: addon.title, platform: addon.platform, region: addon.region, gameCode: addon.gameCode, version: addon.version,
+      ...link, kind: 'dlc', title: addon.title, edition: addon.edition, platform: addon.platform, region: addon.region, gameCode: addon.gameCode, version: addon.version,
     })))] });
   } catch (error) {
     error.status = 502;
@@ -36,12 +44,16 @@ router.get('/playstation-downloads', verify, authorize('superAdmin', 'admin'), a
 });
 router.get('/xbox-downloads', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   const { productId, market = 'GB' } = req.query;
-  if (typeof productId !== 'string' || !/^[A-Z0-9]{12}$/i.test(productId) || !['GB', 'US'].includes(market)) {
+  const ids = typeof productId === 'string' ? [...new Set(productId.toUpperCase().split(','))] : [];
+  if (!ids.length || ids.length > 20 || ids.some(id => !/^[A-Z0-9]{12}$/.test(id)) ||
+      !['GB', 'US', 'all'].includes(market) || (market !== 'all' && ids.length !== 1)) {
     return res.sendStatus(400);
   }
   try {
-    res.json({ data: await require('../services/xboxDownloads.service').lookup(productId.toUpperCase(), market) });
+    const downloads = require('../services/xboxDownloads.service');
+    res.json({ data: await (market === 'all' ? downloads.lookupAll(ids) : downloads.lookup(ids[0], market)) });
   } catch (error) {
+    if (error.provider) return res.status(502).json({ provider: error.provider });
     error.status = 502;
     next(error);
   }
@@ -79,7 +91,11 @@ router.post('/lookup/:providerId', verify, authorize('superAdmin', 'admin'), asy
   try {
     const result = await require('../services/gameDraft.service').select(req.params.providerId, req.admin._id);
     if (result.local?.record) result.local.record = await require('../services/gameDraftCompletion.service').complete(result.local.record);
-    if (result.local?.record) result.local.record.saved_resources = await require('../services/savedGameResources.service').read(result.local.record._id);
+    if (result.local?.record) {
+      const { record } = result.local;
+      record.saved_resources = await require('../services/savedGameResources.service').read(record._id);
+      record.protagonists = await require('../services/gameProtagonistRecords.service').read(record);
+    }
     res.json(result);
   } catch (error) { next(error); }
 });

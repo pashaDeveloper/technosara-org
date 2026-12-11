@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { nabApi } from '../../services/nab';
 import { useTranslateTextMutation } from '../../services/translation/translationApi';
 import { apiUrl } from '../../utils/apiUrl';
+import GameSectionSkeleton from './GameSectionSkeleton';
+import GameStoryImage from './GameStoryImage';
 
 const api = nabApi.injectEndpoints({
   endpoints: builder => ({
@@ -22,21 +24,20 @@ const roleLabels = { protagonist: 'قهرمان', antagonist: 'شخصیت مقا
 const photoSrc = url => url.startsWith('https://static.wikia.nocookie.net/')
   ? apiUrl('/games/missions/source/image?url=' + encodeURIComponent(url)) : url;
 
-function CharacterRow({ character, title, disabled, onPick }) {
+function CharacterRow({ character, title, disabled, loading, onPick }) {
   const [open, setOpen] = useState(false);
+  const canSuggest = /^Q[1-9]\d*$/.test(character.id);
   const { currentData, isFetching, isError, refetch } = api.useReadCharacterImageChoicesQuery({ id: character.id, title }, { skip: !open });
   const selected = character.imageSourceUrl || character.imageUrl;
   return <li className="w-[23rem] max-w-[85vw] shrink-0 space-y-3 rounded-xl border-r-4 border-blue-400 bg-blue-50 p-4 dark:bg-blue-950">
-    <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg bg-white/70 text-sm text-slate-500 dark:bg-slate-900/60">
-      {character.imageUrl ? <img src={photoSrc(character.imageUrl)} alt="" loading="lazy" className="h-full w-full object-contain" /> : 'تصویر موجود نیست'}
-    </div>
+    <GameStoryImage src={character.imageUrl && photoSrc(character.imageUrl)} pending={loading} />
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
         <bdi>{character.name}</bdi>
         <p className="text-xs text-slate-500">{roleLabels[character.role || 'protagonist']}</p>
       </div>
-      <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}
-        className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50">{open ? 'بستن عکس‌ها' : 'پیشنهاد عکس'}</button>
+      {canSuggest && <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(value => !value)}
+        className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50">{open ? 'بستن عکس‌ها' : 'پیشنهاد عکس'}</button>}
     </div>
     {(character.description_fa || character.description) && <p dir="auto" className="break-words text-sm leading-6">{character.description_fa || character.description}</p>}
     {open && <>
@@ -55,20 +56,24 @@ function CharacterRow({ character, title, disabled, onPick }) {
   </li>;
 }
 
-export default function GameProtagonists({ gameId, title, alternateTitles, value, onImport, disabled }) {
+export default function GameProtagonists({ gameId, title, searchTitle, alternateTitles, value, onImport, disabled }) {
   const [lookup] = api.useReadGameProtagonistsMutation();
   const [translate] = useTranslateTextMutation();
   const [saveCharacters, { isLoading: saving }] = api.useSaveGameCharactersMutation();
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
   const [sourceTitle, setSourceTitle] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualRole, setManualRole] = useState('character');
   const latestValue = useRef(value);
   latestValue.current = value;
-  const latestTitle = useRef(title);
-  latestTitle.current = title;
+  const searchKey = JSON.stringify([title, searchTitle]);
+  const latestSearch = useRef(searchKey);
+  latestSearch.current = searchKey;
 
   async function load() {
-    const titles = [...new Set([title, ...(alternateTitles || [])]
+    const names = [searchTitle, title, ...(alternateTitles || [])];
+    const titles = [...new Set(names
       .filter(name => typeof name === 'string').map(name => name.trim()).filter(Boolean))].slice(0, 3);
     if (!titles.length) {
       setStatus('ابتدا عنوان بازی را وارد کنید.');
@@ -79,9 +84,10 @@ export default function GameProtagonists({ gameId, title, alternateTitles, value
     let failed = false;
     try {
       for (const name of titles) {
+        if (latestSearch.current !== searchKey) return;
         try {
           const { data } = await lookup(name).unwrap();
-          if (latestTitle.current !== title) return;
+          if (latestSearch.current !== searchKey) return;
           if (data.length) {
             const existing = new Map((latestValue.current || []).map(character => [character.id, character]));
             const imported = data.map(character => {
@@ -93,7 +99,7 @@ export default function GameProtagonists({ gameId, title, alternateTitles, value
               };
             });
             onImport([...imported, ...existing.values()]);
-            setSourceTitle(name);
+            setSourceTitle({ title, name });
             setStatus('در حال ترجمهٔ توضیحات شخصیت‌ها…');
             for (let index = 0; index < imported.length; index += 5) {
               await Promise.all(imported.slice(index, index + 5).map(async (character, offset) => {
@@ -109,7 +115,7 @@ export default function GameProtagonists({ gameId, title, alternateTitles, value
                   clearTimeout(timeout);
                 }
               }));
-              if (latestTitle.current !== title) return;
+              if (latestSearch.current !== searchKey) return;
               onImport([...imported, ...existing.values()]);
             }
             setStatus('شخصیت‌ها دریافت شدند و آمادهٔ ثبت هستند.');
@@ -119,12 +125,25 @@ export default function GameProtagonists({ gameId, title, alternateTitles, value
           failed = true;
         }
       }
-      if (latestTitle.current === title) {
-        setStatus(failed ? 'دریافت شخصیت‌ها از ویکی‌دیتا کامل نشد.' : 'در ویکی‌دیتا شخصیتی برای این عنوان ثبت نشده است.');
+      if (latestSearch.current === searchKey) {
+        setStatus(failed ? 'دریافت شخصیت‌ها از منبع کامل نشد. می‌توانید شخصیت را دستی اضافه کنید.'
+          : 'برای این نام شخصیتی پیدا نشد. نام انگلیسی دیگری را امتحان کنید یا شخصیت را دستی اضافه کنید.');
       }
     } finally {
       setLoading(false);
     }
+  }
+
+  function addCharacter() {
+    const name = manualName.trim();
+    if (!name) return;
+    if ((value || []).some(character => character.name.trim().toLowerCase() === name.toLowerCase())) {
+      setStatus('این شخصیت در فهرست هست.');
+      return;
+    }
+    onImport([...(value || []), { id: 'manual-' + crypto.randomUUID(), name, role: manualRole }]);
+    setManualName('');
+    setStatus('شخصیت به فهرست اضافه شد و آمادهٔ ثبت است.');
   }
 
   async function save() {
@@ -142,16 +161,40 @@ export default function GameProtagonists({ gameId, title, alternateTitles, value
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={load} disabled={disabled || loading || saving}
         className="rounded-lg bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50">
-        {loading ? 'در حال دریافت…' : 'دریافت شخصیت‌ها از API'}
+        {loading ? 'در حال دریافت…' : 'جست‌وجوی شخصیت‌ها'}
       </button>
       {value?.length > 0 && <button type={gameId ? 'button' : 'submit'} onClick={gameId ? save : undefined}
         disabled={disabled || loading || saving} className="rounded-lg border border-blue-600 px-4 py-2 text-sm disabled:opacity-50">
         {saving ? 'در حال ثبت…' : gameId ? 'ثبت شخصیت‌ها در دیتابیس' : 'ثبت بازی و شخصیت‌ها'}
       </button>}
     </div>
+    <details>
+      <summary className="cursor-pointer text-sm">افزودن دستی شخصیت</summary>
+      <fieldset disabled={disabled || loading || saving} className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          نام شخصیت
+          <input value={manualName} dir="auto" maxLength={300} onChange={event => setManualName(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                addCharacter();
+              }
+            }} className="rounded border p-2" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          نقش
+          <select value={manualRole} onChange={event => setManualRole(event.target.value)} className="rounded border p-2">
+            {Object.entries(roleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!manualName.trim()} onClick={addCharacter}
+          className="rounded border px-3 py-2 text-sm disabled:opacity-50">افزودن شخصیت</button>
+      </fieldset>
+    </details>
     {status && <p role="status" className="text-sm">{status}</p>}
+    {loading && !value?.length && <GameSectionSkeleton label="در حال دریافت شخصیت‌های بازی" />}
     {value?.length > 0 && <ul tabIndex={0} aria-label="کارت‌های شخصیت‌ها" className="flex min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain pb-3">
-      {value.map(character => <CharacterRow key={character.id} character={character} title={sourceTitle || title || ''} disabled={disabled || loading || saving}
+      {value.map(character => <CharacterRow key={character.id} character={character} title={(sourceTitle?.title === title && sourceTitle?.name) || searchTitle || title || ''} disabled={disabled || loading || saving} loading={loading}
         onPick={url => {
           if (url === (character.imageSourceUrl || character.imageUrl)) return;
           onImport(value.map(row => row.id === character.id ? { ...row, imageSourceUrl: undefined, imageUrl: url } : row));

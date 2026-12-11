@@ -111,7 +111,7 @@ async function detail(id, { internal = false } = {}) {
   if (!game || (!internal && game.publication_status !== 'published')) throw fail('Game not found', 404);
   if (!internal) game.capability_status = require('../utils/gameCapabilities').catalogCapabilityStatus(game);
   const query = { game_id: id };
-  const [editions, game_platforms, contents, media, age_ratings, groups, achievements, store_products, news, similar_games] = await Promise.all([
+  const [editions, game_platforms, contents, media, age_ratings, groups, achievements, store_products, news, similar_games, protagonists] = await Promise.all([
     mongoose.model('Edition').find(query).lean(),
     mongoose.model('GamePlatform').find(query).populate('platform_id').lean(),
     mongoose.model('GameContent').find({ $or: [{ game_id: id }, { 'items.game_id': id }], ...(!internal ? { publication_status: 'published' } : {}) }).lean(),
@@ -121,6 +121,7 @@ async function detail(id, { internal = false } = {}) {
     mongoose.model('StoreProduct').find(query).populate('store_id').lean(),
     mongoose.model('News').find(query).sort({ published: -1 }).lean(),
     require('./gameSimilar.service').catalogSimilar(game),
+    require('./gameProtagonistRecords.service').read(game),
   ]);
 
   if (!game.genres) game.genres = (game.genre_ids || []).filter(item => item.value || item.value).map(item => ({ value: item.value || item.value, name: item.name }));
@@ -131,7 +132,7 @@ async function detail(id, { internal = false } = {}) {
   const gameDownloads = require('./gameDownload.service');
   const downloads = await gameDownloads.read(id);
   const byContent = new Map(downloads.filter(row => row.content_id).map(row => [String(row.content_id), row.links]));
-  return { ...game, download_links: gameDownloads.gameLinks(game, downloads.find(row => !row.content_id)),
+  return { ...game, protagonists, download_links: gameDownloads.gameLinks(game, downloads.find(row => !row.content_id)),
     editions, game_platforms, contents: contents.map(content => ({ ...content, download_links: byContent.get(String(content._id)) || [] })),
     media, age_ratings, achievement_groups: groups, achievements, store_products, news, similar_games };
 }

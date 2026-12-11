@@ -1,5 +1,8 @@
 const origin = 'https://psxhub.ir';
-const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const cleanTitle = value => String(value || '').replace(/[®™©]/g, '').replace(/[‘’]/g, "'").trim()
+  .replace(/\s+(?:[-–:]\s*)?PS[45](?:\s*(?:&|\/|and)\s*PS[45])?$/i, '').trim();
+const normalize = value => cleanTitle(value).normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+  .normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const array = value => Array.isArray(value) ? value : [];
 
 function pieces(rows) {
@@ -14,10 +17,25 @@ function pieces(rows) {
   });
 }
 
-async function lookup(title, fetcher = fetch) {
+async function lookup(title, fetcher = fetch, { suggest = false, exact = false } = {}) {
   const name = typeof title === 'string' ? title.trim() : '';
-  if (!name || name.length > 200 || !normalize(name)) return { downloads: [], dlc: [] };
-  const source = `${origin}/api/Game/GetGameGroupWithPieces/${encodeURIComponent(name)}`;
+  const query = normalize(name);
+  if (!name || name.length > 200 || !query) return { downloads: [], dlc: [] };
+
+  const cleaned = cleanTitle(name);
+  const lookupTerms = new Set([name, cleaned]);
+  // The provider can return an accented title from its shorter series name.
+  const prefix = cleaned.replace(/\s+\S+$/, '');
+  if (prefix !== cleaned && prefix.length >= 2 && (suggest || exact || prefix.includes(' '))) lookupTerms.add(prefix);
+  for (const term of lookupTerms) {
+    const source = `${origin}/api/Game/GetGameGroupWithPieces/${encodeURIComponent(term)}`;
+    const result = await lookupSource(source, suggest ? normalize(term) : query, fetcher, { exact, suggest });
+    if (result.downloads.length || result.dlc.length) return result;
+  }
+  return { downloads: [], dlc: [] };
+}
+
+async function lookupSource(source, query, fetcher, { exact, suggest }) {
   const response = await fetcher(source, { redirect: 'error', signal: AbortSignal.timeout(10000) });
   if (response.status === 404 || response.status === 204) return { downloads: [], dlc: [] };
   if (!response.ok) throw new Error('PSXHub unavailable');
@@ -26,8 +44,8 @@ async function lookup(title, fetcher = fetch) {
   const downloads = [], dlc = new Map();
   for (const game of body.games) {
     const gameTitle = normalize(game.title || body.title);
-    const query = normalize(name);
-    if (gameTitle !== query && !gameTitle.startsWith(query + ' ')) continue;
+    const matches = suggest ? ` ${gameTitle} `.includes(` ${query} `) : gameTitle.startsWith(query + ' ');
+    if (gameTitle !== query && (exact || !matches)) continue;
     if (!['PS4', 'PS5'].includes(game.console) || !/^(?:CUSA|PPSA)\d{5}$/.test(game.gameTitle)) continue;
     const meta = { platform: game.console, region: game.region, title: game.title || body.title, gameCode: game.gameTitle };
     for (const [kind, items] of [['base', game.ps4BasePieces], ['latest', game.latestVersionPieces]]) {
@@ -38,10 +56,10 @@ async function lookup(title, fetcher = fetch) {
       const id = links[0]?.filename.match(/^([A-Z]{2}\d{4}-(?:CUSA|PPSA)\d{5}_\d{2}-[A-Z0-9]{16})(?:[._-]|$)/i)?.[1]?.toUpperCase();
       if (!id || !addon.title?.trim()) continue;
       const image = typeof addon.image === 'string' && addon.image.startsWith(origin + '/api/Files/GameImages/') ? addon.image : '';
-      dlc.set(id, { ...meta, id, title: addon.title, image, links, source, version: addon.latestVersion });
+      dlc.set(`${gameTitle}:${id}`, { ...meta, edition: meta.title, id, title: addon.title, image, links, source, version: addon.latestVersion });
     }
   }
-  return { downloads: [...new Map(downloads.map(row => [row.platform + row.region + row.url, row])).values()], dlc: [...dlc.values()] };
+  return { downloads: [...new Map(downloads.map(row => [JSON.stringify([row.title, row.platform, row.region, row.url]), row])).values()], dlc: [...dlc.values()] };
 }
 
 module.exports = { lookup };

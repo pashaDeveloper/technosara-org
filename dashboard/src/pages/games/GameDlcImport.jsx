@@ -18,7 +18,7 @@ const message = error => error?.data?.description || error?.data?.message || err
 
 const providerName = provider => provider === 'playstation' ? 'PlayStation' : provider === 'xbox' ? 'Xbox' : 'Steam';
 const providerIcons = { playstation: FaPlaystation, xbox: FaXbox, steam: FaSteam };
-export default forwardRef(function GameDlcImport({ gameId, title, officialStores, offers, disabled, onBusyChange, autoFetch = true, storedItems = [], onPreviewChange }, ref) {
+export default forwardRef(function GameDlcImport({ gameId, title, psxhubTitle, officialStores, offers, disabled, onBusyChange, autoFetch = true, storedItems = [], onPreviewChange }, ref) {
   const [discover] = useDiscoverDraftSteamDlcMutation(), [preview] = usePreviewSteamDlcMutation(), [importDlc] = useImportSteamDlcMutation();
   const [list, setList] = useState(null), [results, setResults] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [selectedProvider, setSelectedProvider] = useState('playstation');
@@ -32,25 +32,31 @@ export default forwardRef(function GameDlcImport({ gameId, title, officialStores
   const displayResults = { ...results };
   for (const item of persisted) {
     const key = dlcKey(item);
-    if (item.complete || !displayResults[key] || displayResults[key].state === 'error') displayResults[key] = { ...displayResults[key], ...item };
+    const current = displayResults[key];
+    if (item.complete || !current || current.state === 'error') {
+      displayResults[key] = { ...current, ...item, download_links: current?.download_links?.length ? current.download_links : item.download_links };
+    }
   }
   for (const [key, repair] of Object.entries(coverRepairs)) {
     if (repair.result) displayResults[key] = { ...displayResults[key], ...repair.result };
   }
   const formSource = consoleFormSource(title, officialStores, offers);
-  const sourceKey = formSource ? JSON.stringify(formSource) : '[]';
+  const input = formSource ? { ...formSource, psxhub_title: psxhubTitle } : {};
+  const sourceKey = formSource ? JSON.stringify(input) : '[]';
   const previousSource = useRef(sourceKey);
-  const input = formSource || {};
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   async function batch(items, targetId, version = generation.current) {
     return runDlcBatch(items, async item => {
       const completed = persisted.find(row => dlcKey(row) === dlcKey(item) && row.complete);
-      if (targetId && (completed || results[dlcKey(item)]?.state === 'done')) return completed || results[dlcKey(item)];
+      const saved = completed || (results[dlcKey(item)]?.state === 'done' ? results[dlcKey(item)] : undefined);
+      const needsXboxDownloads = item.provider === 'xbox' && !saved?.download_links?.length;
+      const needsPsxhubDownloads = item.psxhub?.links.some(link => !saved?.download_links?.some(row => row.url === link.url));
+      if (targetId && saved && !needsXboxDownloads && !needsPsxhubDownloads) return saved;
       request.current = targetId ? importDlc({ ...input, id: targetId, provider: item.provider, app_id: item.app_id, parent_app_id: item.parent_app_id })
         : preview({ ...input, provider: item.provider, app_id: item.app_id, parent_app_id: item.parent_app_id });
       const response = await request.current.unwrap();
-      return { ...response.data, registered: Boolean(targetId), translated: Boolean(targetId), uploaded: Boolean(targetId), complete: Boolean(targetId), state: targetId ? 'done' : 'ready' };
+      return { ...response.data, checkedXboxDownloads: Boolean(targetId && needsXboxDownloads), registered: Boolean(targetId), translated: Boolean(targetId), uploaded: Boolean(targetId), complete: Boolean(targetId), state: targetId ? 'done' : 'ready' };
     }, (item, result) => setResults(previous => ({ ...previous, [dlcKey(item)]: { ...previous[dlcKey(item)], ...result } })), () => version === generation.current);
   }
   async function load(version = generation.current) {
@@ -160,6 +166,7 @@ export default forwardRef(function GameDlcImport({ gameId, title, officialStores
       <h2 className="text-base font-semibold">DLC</h2>
       {sourceKey !== '[]' && <SendButton type="button" label="به‌روزرسانی" icon={FiRefreshCw} disabled={busy || disabled || repairingCover} onClick={() => load()} />}
     </div>
+    {psxhubTitle && <p className="text-sm text-slate-500">عنوان PSXHub <bdi>{psxhubTitle}</bdi></p>}
     {pendingCovers.map(({ key, url, retryUrl }) => <img key={key} hidden alt="" src={retryUrl} onLoad={event => recordCoverCheck(key, url, retryUrl, event.currentTarget.naturalWidth > 0 ? 'loaded' : 'error')} onError={() => recordCoverCheck(key, url, retryUrl, 'error')} />)}
     {busy && <p role="status" className="text-xs text-slate-500">در حال دریافت و ترجمه… {ready > 0 ? `${new Intl.NumberFormat('fa-IR').format(ready)} / ${new Intl.NumberFormat('fa-IR').format(items.length)}` : ''}</p>}
     <div role="tablist" aria-label="فروشگاه DLC" dir="ltr" className="mx-auto flex w-full max-w-3xl justify-center gap-2 sm:gap-3">

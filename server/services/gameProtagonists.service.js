@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto');
 const storage = require('../utils/imageUpload');
 const remote = require('./remoteImage.service');
 const { download: downloadWikiImage } = require('./gameMissionImages.service');
+const { fandomImage, gameWikis } = require('../utils/gameCharacterImageSources');
 const entityId = /^Q[1-9]\d*$/;
 const protagonist = 'Q215972';
 const gtaGames = new Map([
@@ -21,7 +22,7 @@ function normalize(title) {
   const name = title.normalize('NFKC').toLowerCase().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15))
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\bwithcer\b/g, 'witcher')
     .replace(/^(?:the )?witcher (?:3|iii)(?: wild hunt)?(?: (?:complete edition|game of the year edition|remastered))?$/, 'the witcher 3 wild hunt');
-  return name.replace(/^(?:grand theft auto|gta|جی تی ای)\s*(v|vi|5|6)(?: (?:enhanced|legacy|premium edition))?$/, (_, number) =>
+  return name.replace(/^(?:grand theft auto|gta|جی تی ای)\s*(v|vi|5|6)(?: (?:enhanced|legacy|premium edition|xbox one(?: xbox series x s)?|xbox series x s|ps4(?: ps5)?|ps5))*$/, (_, number) =>
     'grand theft auto ' + (['v', '5'].includes(number) ? 'v' : 'vi'));
 }
 
@@ -41,38 +42,31 @@ function api(origin, request = fetch) {
 }
 const wikidata = 'https://www.wikidata.org/w/api.php';
 const commons = 'https://commons.wikimedia.org/w/api.php';
+const wikipedia = 'https://en.wikipedia.org/w/api.php';
 const gtaWiki = 'https://gta.wiki/api.php';
 const maxBytes = 10 * 1024 * 1024;
 const commonsPath = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
 const imageUrl = name => commonsPath + encodeURIComponent(name);
-const originalUrl = value => /^https:\/\/(?:upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)|gta\.wiki\/images\/(?!thumb\/)|static\.wikia\.nocookie\.net\/(?:witcher|reddead(?:redemption)?|ghostoftsushima|ghostfranchise)\/images\/)/i.test(value || '');
+const originalUrl = value => /^https:\/\/(?:upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)|gta\.wiki\/images\/(?!thumb\/))/i.test(value || '') || Boolean(value && fandomImage(value));
 const supportedImage = /^image\/(?:jpeg|png|webp|gif|avif)$/i;
-const gameWikis = [
-  [/^(?:the )?witcher (?:3|iii)(?:\b|$)/, 'https://witcher.fandom.com/api.php', 'Witcher Wiki'],
-  [/^red dead redemption (?:2|ii)$/, 'https://reddead.fandom.com/api.php', 'Red Dead Wiki'],
-  [/^ghost of tsushima(?: directors cut)?$/, 'https://ghostfranchise.fandom.com/api.php', 'Ghost Wiki'],
-];
-const fandomReferers = new Map([
-  ['witcher', 'https://witcher.fandom.com/'],
-  ['reddead', 'https://reddead.fandom.com/'],
-  ['reddeadredemption', 'https://reddead.fandom.com/'],
-  ['ghostoftsushima', 'https://ghostfranchise.fandom.com/'],
-  ['ghostfranchise', 'https://ghostfranchise.fandom.com/'],
-]);
-
-function fandomImage(value) {
-  const url = new URL(value);
-  if (url.origin !== 'https://static.wikia.nocookie.net') return null;
-  const referer = fandomReferers.get(url.pathname.split('/')[1]);
-  if (!referer) return null;
-  url.searchParams.set('format', 'original');
-  return { url, headers: { referer } };
+async function lookup(title, request = fetch) {
+  const target = normalize(title);
+  const results = await wikidataCharacters(title, target, request).catch(error => {
+    if (target !== 'grand theft auto v') throw error;
+    return [];
+  });
+  if (results.length || target !== 'grand theft auto v') return results;
+  // The GTA Wiki character index confirms these playable protagonists.
+  return [
+    { id: 'Q15008050', name: 'Michael De Santa', role: 'protagonist' },
+    { id: 'Q15229356', name: 'Franklin Clinton', role: 'protagonist' },
+    { id: 'Q15622224', name: 'Trevor Philips', role: 'protagonist' },
+  ];
 }
 
-async function lookup(title, request = fetch) {
+async function wikidataCharacters(title, target, request) {
   const get = api(wikidata, request);
 
-  const target = normalize(title);
   const knownId = knownGames.get(target);
   let ids = [knownId];
   if (!knownId) {
@@ -109,7 +103,7 @@ async function lookup(title, request = fetch) {
   const result = [];
   for (let index = 0; index < characterIds.length; index += 50) {
     const batch = characterIds.slice(index, index + 50);
-    const { entities: characters } = await get({ action: 'wbgetentities', ids: batch.join('|'), props: 'labels|descriptions|claims', languages: 'en|mul' });
+    const { entities: characters } = await get({ action: 'wbgetentities', ids: batch.join('|'), props: 'labels|descriptions|claims|sitelinks', languages: 'en|mul', sitefilter: 'enwiki' });
     if (!characters) throw new Error('Invalid Wikidata characters');
     for (let offset = 0; offset < batch.length; offset += 5) {
       const rows = await Promise.all(batch.slice(offset, offset + 5).map(async id => {
@@ -130,7 +124,7 @@ async function lookup(title, request = fetch) {
 }
 
 async function suggestions(id, title, request = fetch) {
-  const { entities } = await api(wikidata, request)({ action: 'wbgetentities', ids: id, props: 'labels|claims', languages: 'en|mul' });
+  const { entities } = await api(wikidata, request)({ action: 'wbgetentities', ids: id, props: 'labels|claims|sitelinks', languages: 'en|mul', sitefilter: 'enwiki' });
   const entity = entities?.[id];
   if (!entity || entity.missing !== undefined) return [];
   return imageOptions(entity, title, request);
@@ -152,8 +146,11 @@ async function imageOptions(entity, title, request) {
     generator: 'categorymembers', gcmtitle: 'Category:' + category, gcmtype: 'file', gcmlimit: '20',
   }]);
   const gameTitle = normalize(title);
-  const wiki = gtaGames.has(gameTitle) ? [null, gtaWiki, 'GTA Wiki'] : gameWikis.find(([pattern]) => pattern.test(gameTitle));
-  if (englishName && wiki) queries.push([wiki[1], wiki[2], {
+  const community = gameWikis.find(([pattern]) => pattern.test(gameTitle));
+  const wiki = gtaGames.has(gameTitle) ? { origin: gtaWiki, name: 'GTA Wiki' } : community && {
+    origin: `https://${community[1]}.fandom.com/api.php`, name: community[2],
+  };
+  if (englishName && wiki) queries.push([wiki.origin, wiki.name, {
     generator: 'images', titles: englishName, gimlimit: '50', redirects: '1',
   }]);
   const results = await Promise.allSettled(queries.map(async ([origin, source, params]) => {
@@ -163,19 +160,39 @@ async function imageOptions(entity, title, request) {
     return (query?.pages || []).flatMap(page => {
       const info = page.imageinfo?.[0];
       if (!supportedImage.test(info?.mime || '') || info.size > maxBytes || !originalUrl(info.url)) return [];
-      if (origin !== commons && !page.title.toLowerCase().includes(firstName)) return [];
+      if (origin !== commons && !normalize(page.title).includes(normalize(firstName))) return [];
       return [{ title: page.title.replace(/^File:/, ''), url: info.url, source }];
     }).sort((a, b) => imagePriority(b.title) - imagePriority(a.title));
   }));
   for (const result of results) if (result.status === 'fulfilled') options.push(...result.value);
-  if (englishName && wiki && !options.some(option => option.source === wiki[2])) {
-    const { query } = await api(wiki[1], request)({ action: 'query', prop: 'pageimages', piprop: 'original',
-      titles: englishName, redirects: '1', formatversion: '2' }).catch(() => ({}));
-    const image = query?.pages?.[0]?.original?.source;
-    if (originalUrl(image)) options.push({ title: englishName, url: image, source: wiki[2] });
+  const wikiTitle = entity?.sitelinks?.enwiki?.title;
+  const pageSources = [];
+  if (englishName && wiki && !options.some(option => option.source === wiki.name)) pageSources.push([wiki.origin, wiki.name, englishName]);
+  if (!options.length && wikiTitle) pageSources.push([wikipedia, 'Wikipedia', wikiTitle]);
+  const pages = await Promise.allSettled(pageSources.map(async ([origin, source, title]) => {
+    const { query } = await api(origin, request)({ action: 'query', prop: 'pageimages', piprop: 'original',
+      titles: title, redirects: '1', formatversion: '2' });
+    const url = query?.pages?.[0]?.original?.source;
+    return originalUrl(url) ? { title, url, source } : null;
+  }));
+  for (const result of pages) if (result.status === 'fulfilled' && result.value) options.push(result.value);
+  if (!options.length && englishName && gameTitle) {
+    const clean = value => value.replace(/["\\]/g, ' ').trim();
+    const { query } = await api(commons, request)({
+      action: 'query', generator: 'search', gsrnamespace: '6', gsrlimit: '10',
+      gsrsearch: `"${clean(englishName)}" "${clean(gameTitle)}"`,
+      prop: 'imageinfo', iiprop: 'url|mime|size', formatversion: '2',
+    }).catch(() => ({}));
+    for (const page of query?.pages || []) {
+      const info = page.imageinfo?.[0];
+      if (supportedImage.test(info?.mime || '') && info.size <= maxBytes && originalUrl(info.url)
+          && normalize(page.title).includes(normalize(englishName))) {
+        options.push({ title: page.title.replace(/^File:/, ''), url: info.url, source: 'Wikimedia Commons' });
+      }
+    }
   }
-  if (!options.length && results.some(result => result.status === 'rejected')) throw new Error('Character image source unavailable');
-  options.sort((a, b) => Number(b.source === wiki?.[2]) - Number(a.source === wiki?.[2]));
+  if (!options.length && [...results, ...pages].some(result => result.status === 'rejected')) throw new Error('Character image source unavailable');
+  options.sort((a, b) => Number(b.source === wiki?.name) - Number(a.source === wiki?.name));
   return [...new Map(options.map(option => [option.url, option])).values()].slice(0, 16);
 }
 

@@ -3,6 +3,8 @@ import { toast } from 'react-hot-toast';
 import { nabApi } from '../../services/nab';
 import { useTranslateTextMutation } from '../../services/translation/translationApi';
 import { apiUrl } from '../../utils/apiUrl';
+import GameSectionSkeleton from './GameSectionSkeleton';
+import GameStoryImage from './GameStoryImage';
 
 const api = nabApi.injectEndpoints({
   endpoints: builder => ({
@@ -58,11 +60,12 @@ function guideOptions(html, title) {
   const name = normalizedTitle(title);
   return [...parse(html).querySelectorAll('.entry-title a[href]')].flatMap(link => {
     const heading = link.textContent.trim();
-    const match = heading.match(/^(.*?)\s+(?:[-–—:]\s*)?(?:walkthrough\b.*|(?:all )?(?:main|story|campaign)\s+(?:quests|missions|chapters|levels)\b.*)$/i);
+    const match = heading.match(/^(.*?)\s+(?:[-–—:]\s*)?(?:walkthrough\b.*|(?:all )?(?:main(?: story)?|story|campaign)\s+(?:quests|missions|chapters|levels|operations|jobs|tales)\b.*)$/i);
     const listPage = guideSlug(link.getAttribute('href'));
     if (!match || !listPage) return [];
     const game = normalizedTitle(match[1]);
-    return game === name || game.startsWith(name + ' ') ? [{ title: heading, listPage }] : [];
+    if (game === name) return [{ title: heading, listPage, exact: true }];
+    return game.startsWith(name + ' ') ? [{ title: heading, listPage }] : [];
   });
 }
 
@@ -70,22 +73,46 @@ function readGuideList(html) {
   const content = parse(html).querySelector('.entry-content');
   if (!content) return [];
   const missions = new Map();
-  let sectionLevel = 0;
-  for (const node of content.querySelectorAll('h2, h3, h4, ol, ul')) {
-    const level = Number(node.tagName[1]);
-    if (level && node.tagName.startsWith('H')) {
-      if (sectionLevel && level <= sectionLevel) sectionLevel = 0;
-      if (/^(?:all )?(?:main(?: story)?|story|campaign)(?: (?:quests|missions|chapters|levels))?(?: (?:list|walkthrough))?$/.test(normalizedTitle(node.textContent))) sectionLevel = level;
+  let storyLevel = 0;
+  let chapter = '';
+  for (const node of content.querySelectorAll('h2, h3, h4, h5, h6, p, ol, ul')) {
+    if (!node.matches('ol, ul')) {
+      if (node.closest('li')) continue;
+      const heading = node.matches('h2, h3, h4, h5, h6');
+      const level = heading ? Number(node.tagName[1]) : 7;
+      const label = normalizedTitle(node.textContent);
+      if (heading && level <= storyLevel) storyLevel = 0;
+      if (/^(?:walkthrough )?(?:all )?(?:main(?: story)?|story|campaign)(?: (?:quests|missions|chapters|levels|operations|jobs|tales))?(?: (?:list|walkthrough))?$/.test(label)) {
+        storyLevel = level;
+      } else if (/\b(?:side|optional|collectibles|treasure hunts|dlc|expansion|achievements|trophies|more guides|related guides)\b/.test(label) && (heading || label.length <= 60)) {
+        storyLevel = 0;
+      } else if (heading) {
+        chapter = node.textContent.trim();
+      }
       continue;
     }
-    if (!sectionLevel) continue;
-    for (const link of node.querySelectorAll('li a[href]')) {
+    if (!storyLevel || node.parentElement?.closest('li')) continue;
+    for (const link of node.querySelectorAll(':scope > li a[href]')) {
+      if (link.closest('li')?.parentElement !== node) continue;
       const sourcePage = guideSlug(link.getAttribute('href'));
       const title = link.textContent.trim();
-      if (sourcePage && title && !missions.has(sourcePage)) missions.set(sourcePage, { title, sourcePage, order: missions.size + 1 });
+      if (sourcePage && title && !missions.has(sourcePage)) missions.set(sourcePage, { title, sourcePage, chapter, order: missions.size + 1 });
     }
   }
   return [...missions.values()];
+}
+
+function readGuideImage(html) {
+  const page = parse(html);
+  const content = page.querySelector('.entry-content');
+  const images = [...(content?.querySelectorAll('img') || [])];
+  const candidates = [
+    ...images.flatMap(image => [image.getAttribute('data-src'), image.getAttribute('src')]),
+    page.querySelector('meta[property="og:image"]')?.getAttribute('content'),
+  ];
+  return candidates.map(value => value && URL.canParse(value, guideOrigin) ? new URL(value, guideOrigin).href : '')
+    .find(url => guideImage.test(url) && /\.(?:png|webp|avif|jpe?g)(?:\?|$)/i.test(url)
+      && !/(?:logo|avatar|banner|placeholder|badge|trophy|button)[-_.]/i.test(url));
 }
 
 function displayMissionImage(url) {
@@ -108,7 +135,7 @@ function normalizedTitle(title) {
 }
 
 function findSource(title) {
-  const name = normalizedTitle(title);
+  const name = normalizedTitle(title.replace(/\s*\((?:Xbox One(?:\s*&\s*Xbox Series X\|S)?|Xbox Series X\|S|PS4(?:\s*&\s*PS5)?|PS5)\)\s*$/i, ''));
   if (/^(?:grand theft auto|gta|جی تی ای)\s*5(?: (?:enhanced|legacy|premium edition))?$/.test(name)) return gta5;
   if (/^(?:grand theft auto|gta|جی تی ای)\s*6$/.test(name)) return gta6;
   if (name === 'guild wars 2') return guildWars;
@@ -208,7 +235,7 @@ function readList(html, source) {
   return missions;
 }
 
-export default function GameMissions({ gameId, title, alternateTitles, value, missionSource, onImport, disabled }) {
+export default function GameMissions({ gameId, title, searchTitle = '', onSearchTitleChange, alternateTitles, value, missionSource, onImport, disabled }) {
   const [save, { isLoading: saving }] = api.useSaveGameMissionsMutation();
   const [saved, setSaved] = useState(null);
   const [read] = api.useReadMissionWikiMutation();
@@ -221,6 +248,11 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
   const [removed, setRemoved] = useState(null);
   const latestTitle = useRef(title);
   latestTitle.current = title;
+  const customTitle = searchTitle.trim();
+  const searchKey = JSON.stringify([title, customTitle]);
+  const latestSearch = useRef(searchKey);
+  latestSearch.current = searchKey;
+  const searchNames = customTitle ? [customTitle] : [title, ...(alternateTitles || [])];
   const wikiSource = wikiGames.find(source => source.listPage === missionSource?.listPage);
   const missingImages = value?.filter(mission => !mission.imageUrl && mission.sourcePage) || [];
 
@@ -236,11 +268,30 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
       ? { ...mission, imageUrl: images.get(mission.sourcePage) } : mission);
   }
 
-  async function completeWikiImages() {
+  async function readMissingGuideImages(missions, guidePage) {
+    const updated = [...missions];
+    const missing = missions.map((mission, index) => ({ mission, index }))
+      .filter(({ mission }) => !mission.imageUrl && mission.sourcePage && mission.sourcePage !== guidePage);
+    for (let offset = 0; offset < missing.length; offset += 5) {
+      await Promise.all(missing.slice(offset, offset + 5).map(async ({ mission, index }) => {
+        try {
+          const { data } = await readGuide({ slug: mission.sourcePage }).unwrap();
+          const imageUrl = readGuideImage(data);
+          if (imageUrl) updated[index] = { ...mission, imageUrl };
+        } catch { /* An unavailable mission page does not block the rest of the list. */ }
+      }));
+      if (latestSearch.current !== searchKey) return updated;
+      setProgress('دریافت تصاویر مراحل ' + Math.min(offset + 5, missing.length) + ' از ' + missing.length);
+    }
+    return updated;
+  }
+
+  async function completeImages() {
     setProgress('در حال دریافت تصاویر مراحل…');
     try {
-      const updated = await readMissingWikiImages(wikiSource.game, value);
-      if (latestTitle.current !== title) return;
+      const updated = wikiSource ? await readMissingWikiImages(wikiSource.game, value)
+        : await readMissingGuideImages(value, missionSource.listPage);
+      if (latestTitle.current !== title || latestSearch.current !== searchKey) return;
       if (!updated.some((mission, index) => mission.imageUrl && !value[index].imageUrl)) {
         toast.error('برای این مراحل تصویری در منابع بررسی‌شده پیدا نشد.');
         return;
@@ -248,14 +299,14 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
       onImport(updated, missionSource);
       setSaved(false);
     } catch {
-      toast.error('دریافت تصاویر از ویکی انجام نشد.');
+      toast.error('دریافت تصاویر مراحل انجام نشد.');
     } finally {
       setProgress('');
     }
   }
 
   async function searchGuides() {
-    const names = [...new Set([title, ...(alternateTitles || [])].filter(name => typeof name === 'string').map(name => name.trim()))]
+    const names = [...new Set(searchNames.filter(name => typeof name === 'string').map(name => name.trim()))]
       .filter(name => name.length >= 2 && name.length <= 160).slice(0, 4);
     if (!names.length) {
       toast.error('نام بازی را وارد کنید.');
@@ -264,10 +315,10 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
     setProgress('در حال جست‌وجوی راهنمای مراحل…');
     try {
       const responses = await Promise.allSettled(names.map(async name => guideOptions((await readGuide({ title: name }).unwrap()).data, name)));
-      if (latestTitle.current !== title) return;
+      if (latestSearch.current !== searchKey) return;
       const options = [...new Map(responses.flatMap(result => result.status === 'fulfilled' ? result.value : [])
-        .map(option => [option.listPage, option])).values()];
-      setGuides({ title, options });
+        .map(option => [option.listPage, option])).values()].sort((a, b) => Number(Boolean(b.exact)) - Number(Boolean(a.exact)));
+      setGuides({ searchKey, options });
       if (!options.length) toast.error(responses.every(result => result.status === 'rejected')
         ? 'دریافت راهنما از منبع انجام نشد.' : 'راهنمای مراحل اصلی برای این عنوان پیدا نشد.');
     } finally {
@@ -280,31 +331,37 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
     try {
       const list = readGuideList((await readGuide({ slug: listPage }).unwrap()).data);
       if (!list.length) throw new Error('فهرست مراحل اصلی در این راهنما پیدا نشد.');
-      if (latestTitle.current !== title) return;
+      if (latestSearch.current !== searchKey) return;
       setSaved(false);
       setRemoved(null);
       setGuides(null);
-      onImport(list, { provider: 'powerpyx', listPage });
+      const source = { provider: 'powerpyx', listPage };
+      onImport(list, source);
+      setProgress('در حال دریافت تصاویر مراحل…');
+      const completed = await readMissingGuideImages(list, listPage);
+      if (latestSearch.current === searchKey) onImport(completed, source);
     } catch (error) {
-      if (latestTitle.current === title) toast.error(error.message || 'دریافت فهرست از راهنما انجام نشد.');
+      if (latestSearch.current === searchKey) toast.error(error.message || 'دریافت فهرست از راهنما انجام نشد.');
     } finally {
       setProgress('');
     }
   }
 
   async function importMissions() {
-    const source = [title, ...(alternateTitles || [])].filter(name => typeof name === 'string').map(findSource).find(Boolean);
+    const source = searchNames.filter(name => typeof name === 'string').map(findSource).find(Boolean);
     if (!source) {
       return searchGuides();
     }
     const { game, listPage } = source;
     setProgress('در حال دریافت فهرست مراحل…');
+    let importedList = false;
     try {
       const readPage = async page => (await read({ game, page }).unwrap()).data;
       const list = source === guildWars ? (await readGuildWars().unwrap()).data : readList(await readPage(listPage), source);
       if (!list.length) throw new Error('فهرست مراحل اصلی در داده‌های API پیدا نشد.');
-      if (latestTitle.current !== title) return;
+      if (latestSearch.current !== searchKey) return;
       const importedSource = { provider: source === guildWars ? 'guild-wars-2' : 'mediawiki', listPage };
+      importedList = true;
       setSaved(false);
       setRemoved(null);
       onImport(list, importedSource);
@@ -312,7 +369,7 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
       if (source === gta5 || source === gta6) {
         setProgress('در حال تکمیل تصاویر مراحل…');
         const completed = await readMissingWikiImages(game, list);
-        if (latestTitle.current === title) onImport(completed, importedSource);
+        if (latestSearch.current === searchKey) onImport(completed, importedSource);
         return;
       }
       const results = [];
@@ -342,7 +399,7 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
         }));
         results.push(...batch);
 
-        if (latestTitle.current !== title) return;
+        if (latestSearch.current !== searchKey) return;
         onImport([...results, ...list.slice(results.length)], importedSource);
         setProgress('دریافت مراحل ' + results.length + ' از ' + list.length);
       }
@@ -351,7 +408,7 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
         setProgress('در حال تکمیل تصاویر مراحل…');
         try {
           const completed = await readMissingWikiImages(game, results);
-          if (latestTitle.current !== title) return;
+          if (latestSearch.current !== searchKey) return;
           onImport(completed, importedSource);
         } catch {
           toast.error('بررسی منابع تکمیلی تصاویر انجام نشد.');
@@ -359,7 +416,12 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
         }
       }
     } catch (failure) {
-      toast.error(failure instanceof Error ? failure.message : 'دریافت مراحل داستانی انجام نشد. دوباره تلاش کنید.');
+      if (latestSearch.current !== searchKey) return;
+      if (!importedList) {
+        await searchGuides();
+        return;
+      }
+      toast.error(failure instanceof Error ? failure.message : 'تکمیل اطلاعات مراحل انجام نشد.');
     } finally {
       setProgress('');
     }
@@ -379,17 +441,29 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
 
   return <section className="border-t border-slate-200 pt-5 dark:border-slate-700">
     <h2 className="mb-3 text-base font-semibold">مراحل داستانی</h2>
+    <label className="mb-3 block max-w-md space-y-1">
+      <span className="text-sm font-medium">نام بازی برای جست‌وجوی مراحل و شخصیت‌ها</span>
+      <input type="search" dir="auto" maxLength={160} value={searchTitle} placeholder={title || 'نام بازی'}
+        disabled={disabled || saving || Boolean(progress)} className="block w-full rounded-lg border-slate-300 dark:border-slate-700 dark:bg-slate-800"
+        onChange={event => onSearchTitleChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            importMissions();
+          }
+        }} />
+    </label>
     <button type="button" disabled={disabled || saving || Boolean(progress)} onClick={importMissions}
-      className="rounded-lg bg-red-700 px-4 py-2 text-sm text-white disabled:opacity-50">دریافت مراحل از API</button>
+      className="rounded-lg bg-red-700 px-4 py-2 text-sm text-white disabled:opacity-50">پیدا کردن مراحل داستانی</button>
     <button type="button" disabled={disabled || saving || Boolean(progress)} onClick={searchGuides}
       className="ms-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50">جست‌وجوی راهنمای مراحل</button>
-    {guides?.title === title && guides.options.length > 0 && <fieldset disabled={disabled || saving || Boolean(progress)} className="mt-3 space-y-2">
+    {guides?.searchKey === searchKey && guides.options.length > 0 && <fieldset disabled={disabled || saving || Boolean(progress)} className="mt-3 space-y-2">
       <legend className="text-sm">راهنمای بازی را انتخاب کنید</legend>
       {guides.options.map(option => <button key={option.listPage} type="button" onClick={() => importGuide(option)}
         className="block rounded border px-3 py-2 text-sm"><bdi>{option.title}</bdi></button>)}
     </fieldset>}
     {(value?.length > 0 || removed) && <div className="mt-3 flex flex-wrap items-center gap-3">
-      {wikiSource && missingImages.length > 0 && <button type="button" onClick={completeWikiImages}
+      {(wikiSource || missionSource?.provider === 'powerpyx') && missingImages.length > 0 && <button type="button" onClick={completeImages}
         disabled={disabled || saving || Boolean(progress)} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">
         تکمیل تصاویر مراحل
       </button>}
@@ -416,11 +490,10 @@ export default function GameMissions({ gameId, title, alternateTitles, value, mi
       )}</span>
     </div>}
     {progress && <p role="status" className="my-2 text-sm">{progress}</p>}
+    {progress && !value?.length && <GameSectionSkeleton label="در حال دریافت مراحل داستانی" />}
     {value?.length > 0 && <ol tabIndex={0} aria-label="کارت‌های مراحل داستانی" className="mt-5 flex min-w-0 items-start gap-4 overflow-x-auto overscroll-x-contain pb-3">
       {value.map(mission => <li key={mission.sourcePage || mission.order} className="w-[23rem] max-w-[85vw] shrink-0 space-y-3 rounded-xl border-r-4 border-red-400 bg-red-50 p-4 dark:bg-red-950">
-        <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg bg-white/70 text-sm text-slate-500 dark:bg-slate-900/60">
-          {displayMissionImage(mission.imageUrl) ? <img src={displayMissionImage(mission.imageUrl)} alt="" loading="lazy" className="h-full w-full object-contain" /> : 'تصویر موجود نیست'}
-        </div>
+        <GameStoryImage src={displayMissionImage(mission.imageUrl)} pending={Boolean(progress)} />
         <div className="flex h-40 min-w-0 flex-col">
           <p className="text-sm text-slate-500">{[mission.chapter, mission.order].filter(Boolean).join(' · ')}</p>
           <h3 className="line-clamp-2 shrink-0 font-semibold"><bdi>{mission.title}</bdi></h3>

@@ -170,6 +170,14 @@ async function inferredSony(title, fetcher, officialPage) {
   // The official game's own page supplies the product relationship; never use a fuzzy search result.
   return sourceLink(urls[0]);
 }
+async function psxhubDlc(input, fetcher) {
+  const exact = input.psxhub_title !== undefined;
+  const title = exact ? input.psxhub_title : input.title;
+  if (typeof title !== 'string' || !title.trim() || title.length > 200) return [];
+  const action = () => require('./psxhub.service').lookup(title, fetcher, { exact });
+  const { dlc } = fetcher === fetch ? await cached(`psxhub:${exact}:${title}`, action) : await action();
+  return dlc;
+}
 async function discoverDraft(input = {}, fetcher = fetch) {
   const sources = inputLinks(input), errors = [], parents = [], found = new Map();
   if (!sources.some(row => row.provider === 'playstation') && input.title) {
@@ -194,21 +202,22 @@ async function discoverDraft(input = {}, fetcher = fetch) {
       }
     } catch (error) { errors.push({ provider: source.provider, app_id: source.id, message: error.message }); }
   }
-  if (input.title && ![...found.values()].some(item => item.provider === 'playstation')) {
+  if (input.psxhub_title || (input.psxhub_title === undefined && input.title && ![...found.values()].some(item => item.provider === 'playstation'))) {
     try {
-      const action = () => require('./psxhub.service').lookup(input.title, fetcher);
-      const { dlc } = fetcher === fetch ? await cached(`psxhub:${input.title}`, action) : await action();
-      for (const addon of dlc) {
+      for (const addon of await psxhubDlc(input, fetcher)) {
         const key = `playstation:${addon.id}`;
-        found.set(key, { provider: 'playstation', key, app_id: addon.id, parent_app_id: addon.gameCode,
-          title: addon.title, image: addon.image, url: `https://store.playstation.com/product/${addon.id}`, psxhub: addon });
+        const official = found.get(key);
+        found.set(key, { ...(official?.parent_url ? official : {
+          provider: 'playstation', key, app_id: addon.id, parent_app_id: addon.gameCode,
+          title: addon.title, image: addon.image, url: `https://store.playstation.com/product/${addon.id}`,
+        }), psxhub: addon });
       }
     } catch (error) {
       errors.push({ provider: 'playstation', app_id: 'PSXHub', message: error.message });
     }
   }
   return { source: 'console-stores', market: 'US', items: [...found.values()], parents, errors, list_complete: errors.length === 0,
-    notice: 'منابع: کاتالوگ Xbox، فروشگاه PlayStation و PSXHub برای افزونه‌های سونی در صورت نبود نتیجه.' };
+    notice: 'منابع: کاتالوگ Xbox، فروشگاه PlayStation و PSXHub.' };
 }
 function normalizeXbox(data) {
   const local = data.LocalizedProperties?.find(row => row.Language === 'en-US') || data.LocalizedProperties?.[0];
@@ -242,10 +251,10 @@ async function previewOne(input = {}, fetcher = fetch) {
   if (!(input.provider === 'xbox' ? /^[A-Z0-9]{12}$/ : /^[A-Z0-9_-]{10,80}$/).test(id)) throw fail('شناسهٔ افزونه معتبر نیست.');
   const links = inputLinks(input).filter(row => row.provider === input.provider && (input.provider === 'playstation' || row.id === parent));
   if (input.provider === 'xbox' && !links.length) throw fail('نسخهٔ اصلی Xbox در لینک‌های بازی نیست.', 409);
-  const discovered = await discoverDraft({ official_stores: links.map(row => ({ url: row.url })), ...(input.provider === 'playstation' ? { title: input.title } : {}) }, fetcher);
+  const discovered = await discoverDraft({ official_stores: links.map(row => ({ url: row.url })), ...(input.provider === 'playstation' ? { title: input.title, psxhub_title: input.psxhub_title } : {}) }, fetcher);
   const match = discovered.items.find(row => row.provider === input.provider && row.app_id === id && row.parent_app_id === parent);
   if (!match) throw fail('وابستگی این افزونه به بازی از فروشگاه تأیید نشد.', 409);
-  if (match.psxhub) {
+  if (match.psxhub && !match.parent_url) {
     const addon = match.psxhub;
     return { ...match, content: { type: 'addon', title: match.title, title_en: match.title,
       slug: `playstation-${id.toLowerCase()}`, image: addon.image, platforms: [addon.platform] },
@@ -301,7 +310,7 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
       return await media.refreshDlcCover(content, game, normalizeXbox(data).image, product.price);
     }
     // Use saved links/title, never trust a client-supplied parent relationship.
-    const preview = await previewOne({ ...game, ...(input.official_stores ? { official_stores: input.official_stores, console_api_stores: [] } : {}), title: game.title || game.name, provider: input.provider, app_id: input.app_id, parent_app_id: input.parent_app_id }, fetcher);
+    const preview = await previewOne({ ...game, ...(input.official_stores ? { official_stores: input.official_stores, console_api_stores: [] } : {}), title: game.title || game.name, provider: input.provider, app_id: input.app_id, parent_app_id: input.parent_app_id, psxhub_title: input.psxhub_title }, fetcher);
     const store = await Store.findOne({ code: input.provider === 'xbox' ? 'xbox-store' : 'playstation-store' });
     if (!store) throw fail('فروشگاه این منبع در سیستم ثبت نشده است.', 409);
     const filter = { store_id: store._id, provider: input.provider, external_product_id: preview.app_id, external_sku_id: '' };
@@ -311,11 +320,10 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
     if (product && !content || content && (content.isDeleted || String(content.game_id) !== String(gameId))) throw fail('محتوای موجود حذف شده یا متعلق به بازی دیگری است.', 409);
     const created = !content;
     let downloadAddon = preview.psxhub;
-    if (!downloadAddon && input.provider === 'playstation') {
+    if (!downloadAddon && input.provider === 'playstation' && input.psxhub_title === undefined) {
       try {
         const title = game.title || game.name;
-        const action = () => require('./psxhub.service').lookup(title, fetcher);
-        const { dlc } = fetcher === fetch ? await cached(`psxhub:${title}`, action) : await action();
+        const dlc = await psxhubDlc({ title }, fetcher);
         downloadAddon = dlc.find(addon => addon.id === preview.app_id);
       } catch {
         preview.warnings.push('دریافت لینک دانلود افزونه از PSXHub انجام نشد.');
@@ -357,7 +365,7 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
       product = await Product.findOneAndUpdate(filter, { $setOnInsert: { ...filter, content_id: content._id, creator: admin } }, { upsert: true, new: true, runValidators: true });
       if (String(product.content_id) !== String(content._id)) throw fail('این محصول هم‌زمان به محتوای دیگری متصل شد.', 409);
     }
-    product.store_title = preview.title; product.store_url = preview.url; product.source = input.provider; product.is_official = !preview.psxhub; product.price = preview.price;
+    product.store_title = preview.title; product.store_url = preview.url; product.source = input.provider; product.is_official = Boolean(preview.parent_url); product.price = preview.price;
     await product.save();
     await require('./automaticMedia.service').enrich(content, game, 'dlc', preview.content);
     return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created, warnings: preview.warnings };

@@ -391,19 +391,6 @@ const schema = new mongoose.Schema({
     }],
     default: undefined,
   },
-  protagonists: {
-    type: [{
-      _id: false,
-      id: { type: String, required: true, match: /^Q[1-9]\d*$/ },
-      name: { type: String, required: true, maxlength: 300 },
-      description: { type: String, maxlength: 2000 },
-      description_fa: { type: String, maxlength: 2000 },
-      role: { type: String, enum: ['protagonist', 'antagonist', 'supporting', 'character'], default: 'protagonist' },
-      imageUrl: { type: String, maxlength: 2000, match: /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/Special:FilePath\/|upload\.wikimedia\.org\/wikipedia\/commons\/|gta\.wiki\/images\/|static\.wikia\.nocookie\.net\/(?:witcher|reddead(?:redemption)?|ghostoftsushima|ghostfranchise)\/images\/|res\.cloudinary\.com\/[^/]+\/image\/upload\/)/ },
-      imageSourceUrl: { type: String, maxlength: 2000 },
-    }],
-    default: undefined,
-  },
   similar_ids: {
     type: [{
       type: Number,

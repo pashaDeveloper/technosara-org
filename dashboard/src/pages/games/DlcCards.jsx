@@ -45,6 +45,9 @@ export default function DlcCards({ items, results, coverChecks, onCoverCheck, co
             <DownloadBadges row={row} />
           </li>)}
         </ul>}
+        {!downloads?.length && result?.checkedXboxDownloads && <p className="text-xs text-slate-600 dark:text-slate-300">
+          {result.warnings?.find(warning => warning.includes('SkyDevil')) || 'برای این افزونه لینک دانلود مستقلی پیدا نشد.'}
+        </p>}
         {result?.state === 'error' && <p role="alert" className="text-xs text-red-600">{result.message}</p>}
       </div>
     </li>;

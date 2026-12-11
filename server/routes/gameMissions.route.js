@@ -126,12 +126,7 @@ router.post('/wiki-images', ...admins, async (req, res, next) => {
 
 router.get('/image', async (req, res) => {
   const { url } = req.query;
-  const match = typeof url === 'string' && url.length <= 1000 &&
-    url.match(/^https:\/\/static\.wikia\.nocookie\.net\/([a-z]+)\/images\//);
-  if (!match) return res.sendStatus(400);
-  const upstream = new URL(url);
-  if (!upstream.pathname.startsWith('/' + match[1] + '/images/')) return res.sendStatus(400);
-  const source = require('../services/gameProtagonists.service').fandomImage(upstream);
+  const source = typeof url === 'string' && url.length <= 2000 && require('../utils/gameCharacterImageSources').fandomImage(url);
   if (!source) return res.sendStatus(400);
   try {
     const response = await fetch(source.url, {

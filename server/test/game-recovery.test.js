@@ -16,6 +16,8 @@ function mockRecord(t, fields) {
   };
   t.mock.method(Game, 'findById', () => ({ lean: async () => ({ ...record }) }));
   t.mock.method(Game, 'updateOne', async (_query, { $set }) => Object.assign(record, $set));
+  t.mock.method(require('../models/gameProtagonists.model'), 'findById', () => ({ lean: async () => null }));
+  t.mock.method(require('../services/gameDownload.service'), 'read', async () => []);
 }
 
 test('recovery refreshes an empty video source and saves the returned URLs', async t => {

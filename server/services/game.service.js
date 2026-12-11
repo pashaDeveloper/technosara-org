@@ -6,7 +6,7 @@ const { filterScreenshots } = require('../utils/gameScreenshots');
 const { alternateTitleValues, gameTitleSearch } = require('../utils/gameTitles');
 const { fillSimilarIds } = require('./gameSimilar.service');
 const { storeMissionImages } = require('./gameMissionImages.service');
-const { storeImages: storeCharacterImages } = require('./gameProtagonists.service');
+const characterRecords = require('./gameProtagonistRecords.service');
 
 /* add new game */
 exports.addGame = async (req, res) => {
@@ -29,7 +29,6 @@ exports.addGame = async (req, res) => {
       sort_title: body.sort_title,
       missionSource: body.missionSource,
       missions: body.missions,
-      protagonists: body.protagonists,
       short_description: body.short_description,
       description: body.description,
       release_date: body.release_date,
@@ -50,11 +49,9 @@ exports.addGame = async (req, res) => {
       await game.validate();
       game.missions = await storeMissionImages(game._id, game.toObject().missions);
     }
-    if (body.protagonists !== undefined) {
-      await game.validate(['protagonists']);
-      game.protagonists = await storeCharacterImages(game._id, game.toObject().protagonists);
-    }
+    const protagonists = await characterRecords.prepare(game._id, body.protagonists);
     await game.save();
+    await characterRecords.save(game._id, protagonists);
     await gameDownloads.save(game._id, downloads);
 
     res.status(201).json({
@@ -187,7 +184,7 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       acknowledgement: true,
       message: "Ok",
       description: "فهرست بازی با موفقیت دریافت شد",
-      data: games,
+      data: storefront ? games : await characterRecords.attachToList(games),
       total
     });
   } catch (error) {
@@ -205,11 +202,13 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
 exports.getGame = async (req, res) => {
   const game = await Game.findById(req.params.id);
   if (!game) return res.status(404).json({ acknowledgement: false, message: 'بازی پیدا نشد' });
+  const data = game.toObject();
   res.status(200).json({
     acknowledgement: true,
     message: "Ok",
     description: "بازی با موفقیت دریافت شد",
-    data: { ...game.toObject(), download_links: gameDownloads.gameLinks(game.toObject(), (await gameDownloads.read(game._id)).find(row => !row.content_id)),
+    data: { ...data, protagonists: await characterRecords.read(data),
+      download_links: gameDownloads.gameLinks(data, (await gameDownloads.read(game._id)).find(row => !row.content_id)),
       saved_resources: await require('./savedGameResources.service').read(game._id) }
   });
 };
@@ -247,7 +246,6 @@ exports.updateGame = async (req, res) => {
     sort_title: body.sort_title,
     missionSource: body.missionSource,
     missions: body.missions,
-    protagonists: body.protagonists,
     short_description: body.short_description,
     description: body.description,
     release_date: body.release_date,
@@ -267,14 +265,11 @@ exports.updateGame = async (req, res) => {
   if (updatedGame.missions !== undefined) {
     updatedGame.missions = await storeMissionImages(existingCapabilities._id, updatedGame.missions);
   }
-  if (updatedGame.protagonists !== undefined) {
-    const candidate = new Game({ protagonists: updatedGame.protagonists });
-    await candidate.validate(['protagonists']);
-    updatedGame.protagonists = await storeCharacterImages(existingCapabilities._id, candidate.toObject().protagonists);
-  }
+  const protagonists = await characterRecords.prepare(existingCapabilities._id, body.protagonists);
   const game = await Game.findByIdAndUpdate(req.params.id, updatedGame, { runValidators: true });
   if (!game) return res.status(404).json({ acknowledgement: false, message: 'بازی پیدا نشد' });
   const previous = game.toObject ? game.toObject() : game;
+  await characterRecords.save(game._id, protagonists);
   await gameDownloads.save(game._id, downloads);
   const failures = await require('./gameImageCleanup.service').cleanup(previous, { ...previous, ...Object.fromEntries(Object.entries(updatedGame).filter(([, value]) => value !== undefined)) });
   if (failures.length) res.setHeader('X-Image-Cleanup-Pending', 'true');
@@ -288,14 +283,17 @@ exports.updateGame = async (req, res) => {
 
 /* delete game */
 exports.deleteGame = async (req, res) => {
-  await require('./catalog.service').assertDeletable(Game, req.params.id, { cascadingModels: ['Media', 'GamePlatform', 'GameDownloadLinks'] });
+  await require('./catalog.service').assertDeletable(Game, req.params.id, { cascadingModels: ['Media', 'GamePlatform', 'GameDownloadLinks', 'GameProtagonists'] });
   const existingGame = await Game.findById(req.params.id);
   if (!existingGame) return res.status(404).json({ acknowledgement: false, message: 'بازی پیدا نشد' });
 
   await require('../models/media.model').deleteMany({ game_id: existingGame._id });
   await require('../models/gamePlatform.model').deleteMany({ game_id: existingGame._id });
   const game = await Game.findByIdAndDelete(req.params.id);
-  if (game) await require('../models/gameDownloadLinks.model').deleteMany({ game_id: game._id });
+  if (game) {
+    await require('../models/gameDownloadLinks.model').deleteMany({ game_id: game._id });
+    await require('../models/gameProtagonists.model').deleteOne({ _id: game._id });
+  }
 
   if (!game) {
     return res.status(404).json({

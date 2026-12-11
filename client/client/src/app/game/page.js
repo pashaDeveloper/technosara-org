@@ -13,11 +13,17 @@ import GameDescription from "@/components/games/details/GameDescription";
 import GameRatings from "@/components/games/details/GameRatings";
 import GameComments from "@/components/games/details/GameComments";
 import GameInfoSheet, { DesktopGameInfo } from "@/components/games/details/GameInfoSheet";
+import ProgressiveGameImage from "@/components/games/details/ProgressiveGameImage";
 import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import "./game-detail.css";
 
 const characterRoles = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
+
+function storyImagePreview(src) {
+  const upload = /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//;
+  return upload.test(src) ? src.replace(upload, '$&c_limit,w_64,q_auto:low,e_blur:220/') : undefined;
+}
 
 function missionImageUrl(value) {
   if (typeof value !== 'string') return '';
@@ -185,7 +191,8 @@ export default function GameDetail() {
                     <ol className="space-y-2">
                       {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="flex h-36 items-start gap-3 rounded-[10px] border border-red-300 bg-red-50 px-4 py-2.5 dark:border-red-800 dark:bg-red-950">
                         {missionImageUrl(mission.imageUrl) &&
-                          <img src={missionImageUrl(mission.imageUrl)} alt={`تصویر مرحلهٔ ${mission.title || mission.order || "داستانی"} از بازی ${game.title}`} loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" />}
+                          <ProgressiveGameImage src={missionImageUrl(mission.imageUrl)} preview={storyImagePreview(mission.imageUrl)}
+                            alt={`تصویر مرحلهٔ ${mission.title || mission.order || "داستانی"} از بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-14 w-20 shrink-0 rounded-lg" />}
                         <div className="flex h-full min-w-0 flex-col">
                           <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
                           <h3 className="line-clamp-2 shrink-0 font-semibold"><bdi>{mission.title}</bdi></h3>
@@ -198,7 +205,8 @@ export default function GameDetail() {
                     <h2 className="mb-3 text-base font-semibold">شخصیت‌های بازی</h2>
                     <ul className="space-y-2">
                       {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5 dark:border-blue-800 dark:bg-blue-950">
-                        {character.imageUrl && <img src={character.imageUrl} alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" className="h-12 w-12 rounded-lg object-cover" />}
+                        {character.imageUrl && <ProgressiveGameImage src={character.imageUrl} preview={storyImagePreview(character.imageUrl)}
+                          alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-12 w-12 shrink-0 rounded-lg" />}
                         <div>
                           <bdi>{character.name}</bdi>
                           <p className="text-xs text-[var(--ink-3)]">{characterRoles[character.role || 'protagonist']}</p>
