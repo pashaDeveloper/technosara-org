@@ -16,6 +16,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { gameUrl } from "@/libs/gameUrl";
+import { useGetGamesQuery } from "@/services/genre/genreApi";
 import OutsideClick from "../OutsideClick";
 import { BiCategory, BiChevronDown, BiJoystick } from "react-icons/bi";
 import { useGetCategoriesQuery } from "@/services/category/categoryApi";
@@ -29,7 +31,10 @@ import { useGetStoresQuery } from "@/services/store/storeApi";
 
 const Categories = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [tab, setTab] = useState("categories");
+  const [tab, setTab] = useState("games");
+  const { data: games, isLoading: loadingGames, isError: gamesError } = useGetGamesQuery(
+    { page: 1, limit: 5 }, { skip: !isOpen || tab !== "games" }
+  );
   const {
     data: categoriesData,
     error: categoriesError,
@@ -79,7 +84,7 @@ const Categories = () => {
       <button
         aria-label="دسته‌بندی‌ها، برندها، فروشگاه‌ها و بازی‌ها"
         className="border px-2.5 py-1.5 rounded flex flex-row items-center gap-x-0.5 hover:border-gray-400 transition-colors"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { setTab("games"); setIsOpen(!isOpen); }}
       >
         <BiCategory className="h-6 w-6" />
         <BiChevronDown className="h-6 w-6" />
@@ -92,6 +97,14 @@ const Categories = () => {
         >
           <section className="flex flex-col gap-y-4 h-full">
             <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                aria-pressed={tab === "games"}
+                className="text-xs px-2 py-1 border rounded aria-pressed:bg-black aria-pressed:text-white"
+                onClick={() => setTab("games")}
+              >
+                بازی
+              </button>
               <button
                 type="button"
                 className={`text-xs px-2 py-1 border rounded ${
@@ -119,23 +132,28 @@ const Categories = () => {
               >
                 فروشگاه‌ها
               </button>
-              <button
-                type="button"
-                aria-pressed={tab === "games"}
-                className="text-xs px-2 py-1 border rounded aria-pressed:bg-black aria-pressed:text-white"
-                onClick={() => setTab("games")}
-              >
-                بازی
-              </button>
+
             </div>
 
             <div className="h-full overflow-y-auto scrollbar-hide">
               {tab === "games" && (
-                <Link href="/games" onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-2 rounded border border-transparent p-2 text-sm hover:border-gray-400">
-                  <BiJoystick aria-hidden="true" className="h-6 w-6" />
-                  آرشیو بازی‌ها
-                </Link>
+                <div className="flex flex-col gap-1">
+                  {loadingGames && <p role="status" className="py-2 text-xs">در حال دریافت بازی‌ها…</p>}
+                  {gamesError && <p role="status" className="py-2 text-xs">دریافت بازی‌ها انجام نشد.</p>}
+                  {games?.data?.map(game => (
+                    <Link key={game._id} href={gameUrl(game)} onClick={() => setIsOpen(false)}
+                      className="flex items-center gap-2 rounded-lg p-1 text-sm hover:bg-pink-50">
+                      {game.image && <Image src={game.image} alt="" width={36} height={36} unoptimized
+                        className="h-9 w-9 shrink-0 rounded-md object-cover" />}
+                      <bdi className="truncate">{game.title}</bdi>
+                    </Link>
+                  ))}
+                  <Link href="/games" onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-2 justify-center rounded-lg bg-pink-50 p-2 text-sm font-semibold text-pink-700 hover:bg-pink-100">
+                    <BiJoystick aria-hidden="true" className="h-6 w-6" />
+                    آرشیو بازی‌ها
+                  </Link>
+                </div>
               )}
               {tab === "categories" && (
                 <>
