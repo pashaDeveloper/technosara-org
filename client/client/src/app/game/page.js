@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { HiOutlineChevronLeft } from "react-icons/hi";
+import { FiChevronDown } from "react-icons/fi";
 import Main from "@/components/shared/layouts/Main";
 import GameCard from "@/components/shared/GameCard";
 import HorizontalScroll from "@/components/shared/HorizontalScroll";
@@ -16,6 +17,7 @@ import GameInfoSheet, { DesktopGameInfo } from "@/components/games/details/GameI
 import ProgressiveGameImage from "@/components/games/details/ProgressiveGameImage";
 import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
+import { gameUrl } from "@/libs/gameUrl";
 import "./game-detail.css";
 
 const characterRoles = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
@@ -166,12 +168,22 @@ function GameDetailSkeleton({ loading }) {
 }
 
 export default function GameDetail() {
-  const { id: routeId } = useParams();
+  const { id: routeId, slug: routeSlug } = useParams();
+  const router = useRouter();
   const legacyId = useSearchParams().get("game_id");
   const id = routeId || legacyId;
   const { currentData, isFetching, error, refetch } = useGetGameQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const game = currentData?.data;
   const missing = !id || error?.status === 404;
+
+  useEffect(() => {
+    if (!game || !routeSlug || !Number.isSafeInteger(game.id) || game.id <= 0 ||
+      !routeSlug.endsWith(`-${game.id}`)) return;
+    const target = gameUrl(game);
+    if (window.location.pathname !== target) {
+      router.replace(target + window.location.search + window.location.hash, { scroll: false });
+    }
+  }, [game, routeSlug, router]);
 
   return (
     <Main>
@@ -187,16 +199,23 @@ export default function GameDetail() {
                 <GameDescription game={game}>
                   <SimilarGames games={game.similar_games} />
                   {game.missions?.length > 0 && <section className="mt-4 mb-2" aria-label="مراحل داستانی">
-                    <h2 className="mb-3 text-base font-semibold">مراحل داستانی</h2>
+                    <h2 className="mb-3 text-base font-normal">مراحل داستانی</h2>
                     <ol className="space-y-2">
-                      {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="flex h-36 items-start gap-3 rounded-[10px] border border-red-300 bg-red-50 px-4 py-2.5 dark:border-red-800 dark:bg-red-950">
+                      {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="edge-mission-card flex items-start gap-3 rounded-[10px] border bg-red-50 px-4 py-2.5">
                         {missionImageUrl(mission.imageUrl) &&
                           <ProgressiveGameImage src={missionImageUrl(mission.imageUrl)} preview={storyImagePreview(mission.imageUrl)}
                             alt={`تصویر مرحلهٔ ${mission.title || mission.order || "داستانی"} از بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-14 w-20 shrink-0 rounded-lg" />}
-                        <div className="flex h-full min-w-0 flex-col">
+                        <div className="min-w-0 flex-1">
                           <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>
-                          <h3 className="line-clamp-2 shrink-0 font-semibold"><bdi>{mission.title}</bdi></h3>
-                          {mission.description && <p dir="auto" tabIndex={0} aria-label={mission.title} className="mt-1 min-h-0 overflow-y-auto whitespace-pre-line text-sm leading-6">{mission.description}</p>}
+                          {mission.description ? (
+                            <details className="group">
+                              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-normal [&::-webkit-details-marker]:hidden">
+                                <bdi>{mission.title}</bdi>
+                                <FiChevronDown aria-hidden="true" className="shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
+                              </summary>
+                              <p dir="auto" className="mt-1 whitespace-pre-line break-words text-sm leading-6">{mission.description}</p>
+                            </details>
+                          ) : <h3 className="font-normal"><bdi>{mission.title}</bdi></h3>}
                         </div>
                       </li>)}
                     </ol>
@@ -204,7 +223,7 @@ export default function GameDetail() {
                   {game.protagonists?.length > 0 && <section className="mt-2 mb-4" aria-label="شخصیت‌های بازی">
                     <h2 className="mb-3 text-base font-semibold">شخصیت‌های بازی</h2>
                     <ul className="space-y-2">
-                      {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5 dark:border-blue-800 dark:bg-blue-950">
+                      {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5">
                         {character.imageUrl && <ProgressiveGameImage src={character.imageUrl} preview={storyImagePreview(character.imageUrl)}
                           alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-12 w-12 shrink-0 rounded-lg" />}
                         <div>

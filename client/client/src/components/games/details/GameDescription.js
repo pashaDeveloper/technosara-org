@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import GameDownloadBadges from "./GameDownloadBadges";
+import { useGetGameFiltersQuery } from "@/services/genre/genreApi";
 
 function descriptionText(description) {
   const hasTags = /<\/?[a-z][^>]*>/i.test(description);
@@ -30,6 +32,7 @@ function descriptionText(description) {
 }
 
 export default function GameDescription({ game, children }) {
+  const { data: filters } = useGetGameFiltersQuery(undefined, { skip: !game.download_links?.length });
   const source = typeof game.description === "string" ? game.description.trim() : "";
   const [description, setDescription] = useState("");
   const textRef = useRef(null);
@@ -98,6 +101,9 @@ export default function GameDescription({ game, children }) {
               </button>
             )}
           </>}
+          <GameDownloadBadges links={game.download_links} light collapsible
+            platforms={[...(filters?.data?.platforms || []), ...(game.platform_ids || []),
+              ...(game.game_platforms || []).map(row => row.platform_id)]} />
           {children}
         </div>
       </div>

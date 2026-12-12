@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import StarRating from "./StarRating";
+import { gameUrl } from "@/libs/gameUrl";
 
 export default function GameCard({ game, compact = false }) {
   const className = `flex min-w-0 flex-col gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 ${compact ? "w-44 shrink-0 snap-start md:w-56" : ""}`;
   const score = typeof game.rating === "number" ? game.rating : game.rating?.mean;
-  const slug = game.slug || game.title?.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "game";
   const content = (
     <>
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
@@ -20,6 +20,6 @@ export default function GameCard({ game, compact = false }) {
     </>
   );
   return game._id
-    ? <Link href={`/game/${encodeURIComponent(slug)}/${encodeURIComponent(game._id)}`} className={className}>{content}</Link>
+    ? <Link href={gameUrl(game)} className={className}>{content}</Link>
     : <div className={className}>{content}</div>;
 }

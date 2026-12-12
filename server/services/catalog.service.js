@@ -104,7 +104,7 @@ async function detail(id, { internal = false } = {}) {
   const gameQuery = Game.findById(id).populate('genre_ids game_mode_ids game_series_ids theme_ids developer_ids publisher_ids cover_media_id');
   const achievementsQuery = mongoose.model('Achievement').find({ game_id: id });
   if (!internal) {
-    gameQuery.populate('platform_ids', 'code name').populate('feature_ids', 'value code slug name name_en');
+    gameQuery.populate('platform_ids', 'code value slug name name_fa name_en short_name logo thumbnail').populate('feature_ids', 'value code slug name name_en');
     achievementsQuery.populate('platform_id', 'code name');
   }
   const game = await gameQuery.lean();

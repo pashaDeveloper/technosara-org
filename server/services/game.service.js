@@ -91,12 +91,12 @@ const Platform = require('../models/platform.model');
 exports.getStorefrontFilters = async () => {
   const groups = await Promise.all(Object.entries(storefrontFields).map(async ([key, [field, model]]) => {
     const options = key === 'platform'
-      ? await Platform.find(visiblePlatform).select('name name_fa name_en short_name logo thumbnail').sort({ sort_order: 1, name: 1 }).lean()
+      ? await Platform.find(visiblePlatform).select('code name name_fa name_en short_name logo thumbnail').sort({ sort_order: 1, name: 1 }).lean()
       : await require(`../models/${model}.model`).find({ _id: { $in: await Game.distinct(field, published) } })
         .select('name name_fa name_en').sort({ name: 1 }).lean();
     return [key === 'age' ? 'ages' : `${key}s`, options.map(option => ({
       id: option._id, title: option.name_fa || option.name || option.name_en,
-      ...(key === 'platform' && { short_name: option.short_name, image: option.logo || option.thumbnail })
+      ...(key === 'platform' && { code: option.code, short_name: option.short_name, image: option.logo || option.thumbnail })
     }))];
   }));
   return Object.fromEntries(groups);
@@ -124,14 +124,15 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       for (const [key, [field]] of Object.entries(storefrontFields)) {
         const value = req.query[key];
         if (value === undefined) continue;
-        if (typeof value !== 'string' || !require('mongoose').isObjectIdOrHexString(value)) {
+        const ids = typeof value === 'string' ? value.split(',') : [];
+        if (!ids.length || ids.some(id => !require('mongoose').isObjectIdOrHexString(id))) {
           return res.status(400).json({ message: 'شناسه فیلتر معتبر نیست' });
         }
-        query[field] = value;
+        query[field] = { $in: ids.map(id => id.toLowerCase()) };
       }
       const platformIds = await Platform.distinct('_id', visiblePlatform);
       if (query.platform_ids) {
-        query.platform_ids = { $in: platformIds.filter(id => String(id) === query.platform_ids.toLowerCase()) };
+        query.platform_ids = { $in: platformIds.filter(id => query.platform_ids.$in.includes(String(id))) };
       } else if (platformIds.length) {
         query.platform_ids = { $in: platformIds };
       }
@@ -167,7 +168,7 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       .limit(limitNum)
       .sort(storefront ? { release_date: -1, _id: -1 } : { createdAt: -1, _id: -1 })
       .populate({ path: "cover_media_id", select: "url" });
-    if (storefront) gamesQuery.select("title slug short_description image cover_media_id rating");
+    if (storefront) gamesQuery.select("title slug id short_description image cover_media_id rating");
     else gamesQuery
       .populate({ path: "platform_ids", select: "name name_en code" })
       .populate({ path: "developer_ids", select: "name name_fa name_en slug" })

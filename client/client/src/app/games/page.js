@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGetGamesQuery, useGetGameFiltersQuery } from "@/services/genre/genreApi";
 import Main from "@/components/shared/layouts/Main";
@@ -12,7 +13,7 @@ import { gameCapabilityOptions } from "@/components/games/gameCapabilityOptions"
 export default function Games() {
   const router = useRouter();
   const params = useSearchParams();
-  const filters = Object.fromEntries(["genre", "developer", "theme", "age", "platform"]
+  const filters = Object.fromEntries(["genre", "theme", "platform", "search"]
     .map((key) => [key, params.get(key) || ""]).filter(([, value]) => value));
   const capabilities = gameCapabilityOptions.map(([key]) => key).filter(key => params.get(key) === "true");
   const page = Math.max(1, Number.parseInt(params.get("page"), 10) || 1);
@@ -22,14 +23,31 @@ export default function Games() {
   const pageCount = Math.ceil(total / limit);
   const options = useGetGameFiltersQuery();
 
+  const searchInput = useRef(null);
+  useEffect(() => {
+    searchInput.current.value = filters.search || "";
+  }, [filters.search]);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const change = (key, value) => {
     const next = new URLSearchParams(params.toString());
+    next.delete("developer");
+    next.delete("age");
     if (key !== "page") next.delete("page");
+    if (value && ["genre", "theme", "platform"].includes(key)) {
+      const selected = new Set(next.get(key)?.split(","));
+      if (selected.has(value)) selected.delete(value);
+      else selected.add(value);
+      value = [...selected].join(",");
+    }
     if (value) next.set(key, value);
     else next.delete(key);
-    router.replace(`/games${next.size ? `?${next}` : ""}`, { scroll: false });
+    router.replace(`/games${next.size ? `?${next}` : ""}`, { scroll: key === "page" });
   };
-  const reset = () => router.replace("/games", { scroll: false });
+  const reset = () => {
+    clearTimeout(timer.current);
+    router.replace(filters.search ? "/games?search=" + encodeURIComponent(filters.search) : "/games", { scroll: false });
+  };
 
   return (
     <Main>
@@ -38,8 +56,23 @@ export default function Games() {
         <section dir="rtl" className="grid grid-cols-12 gap-6 pb-12 md:gap-8">
           <GameFilters options={options.data?.data} filter={filters} capabilities={capabilities} onChange={change} reset={reset} isLoading={options.isLoading} isError={options.isError} refetch={options.refetch} resultCount={total} resultsLoading={games.isFetching} />
           <div aria-busy={games.isFetching} className="col-span-12 min-w-0 md:col-span-8 lg:col-span-9">
+            <form role="search" className="mb-4" onSubmit={event => {
+              event.preventDefault();
+              clearTimeout(timer.current);
+              change("search", event.currentTarget.elements.namedItem("search").value.trim());
+            }}>
+              <input type="search" name="search" aria-label="جست‌وجوی بازی‌ها"
+                ref={searchInput} defaultValue={filters.search || ""}
+                placeholder="نام بازی یا کلمه کلیدی را بنویسید…"
+                className="!rounded w-full text-center"
+                onChange={event => {
+                  const value = event.target.value.trim();
+                  clearTimeout(timer.current);
+                  timer.current = setTimeout(() => change("search", value), 350);
+                }} />
+            </form>
             <PlatformBadges platforms={options.data?.data?.platforms} value={filters.platform || ""}
-              onChange={value => change("platform", filters.platform === value ? "" : value)} separate showAll={false} />
+              onChange={value => change("platform", value)} separate showAll={false} />
             {games.isFetching ? (
               <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-3 motion-reduce:[&>*]:animate-none">
                 {Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-square animate-pulse rounded-lg bg-gray-100" />)}
@@ -57,10 +90,14 @@ export default function Games() {
               </div>
             )}
             {!games.isFetching && pageCount > 1 && (
-              <nav aria-label="صفحه‌های بازی‌ها" className="mt-6 flex items-center justify-center gap-4 text-sm">
-                <button type="button" className="rounded border px-3 py-2 disabled:opacity-40" disabled={page <= 1} onClick={() => change("page", page - 1)}>قبلی</button>
-                <span>{page.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</span>
-                <button type="button" className="rounded border px-3 py-2 disabled:opacity-40" disabled={page >= pageCount} onClick={() => change("page", page + 1)}>بعدی</button>
+              <nav aria-label="صفحه‌های بازی‌ها" className="mt-6 flex items-center justify-center gap-2 md:gap-3">
+                {Array.from({ length: Math.min(5, pageCount) }, (_, index) =>
+                  Math.max(1, Math.min(page - 2, pageCount - 4)) + index
+                ).map(number => (
+                  <button key={number} type="button" aria-current={page === number ? "page" : undefined}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-pink-200 bg-pink-50 text-sm font-bold text-pink-700 transition-colors hover:bg-pink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600 aria-[current=page]:border-pink-600 aria-[current=page]:bg-pink-600 aria-[current=page]:text-white"
+                    onClick={() => change("page", number)}>{number.toLocaleString("fa-IR")}</button>
+                ))}
               </nav>
             )}
           </div>

@@ -47,6 +47,9 @@
 .game-detail .edge-image-full {
   opacity: 0;
 }
+.game-detail .edge-mission-card {
+  border-color: theme("colors.red.300");
+}
 .game-detail .edge-story-image .edge-image-full {
   position: relative;
   width: 100%;

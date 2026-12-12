@@ -4,7 +4,6 @@ import { FiBriefcase, FiChevronLeft, FiHardDrive, FiSun, FiUsers } from "react-i
 import StarRating from "@/components/shared/StarRating";
 import { asArray, formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 import ProgressiveGameImage from "./ProgressiveGameImage";
-import GameDownloadBadges from "./GameDownloadBadges";
 
 function PortraitCovers({ game }) {
   const [selected, setSelected] = useState(0);
@@ -92,8 +91,6 @@ export function GameHeading({ game }) {
             {developers && <span><FiBriefcase aria-hidden="true" /><span className="sr-only">شرکت سازنده</span><bdi className="edge-developer-names">{developers}</bdi></span>}
             {mode && <span><FiUsers aria-hidden="true" /><span className="sr-only">حالت بازی</span>{mode}</span>}
           </div></div>}
-          <GameDownloadBadges links={game.download_links} />
-
         </div>
       </div>
       <PortraitCovers key={game._id || game.title} game={game} />

@@ -22,7 +22,24 @@ test('automatic game creation preserves source data, omits media assets and publ
   assert.deepEqual(inserted.gamebrain_source, source); assert.equal(inserted.description, source.description);
   assert.equal(inserted.short_description, source.short_description);
   assert.equal(inserted.image, undefined); assert.ok(!inserted.screenshots?.length); assert.ok(!inserted.videos?.length);
-  assert.equal(inserted.slug, 'a-game-42');
+  assert.equal(inserted.slug, 'a-game');
+});
+
+test('same-name games get distinct slugs without using the provider ID', async t => {
+  const slugs = [];
+  t.mock.method(api, 'details', async () => ({ id: 939536, name: 'A Game' }));
+  t.mock.method(Game, 'findOne', () => ({ lean: async () => null }));
+  t.mock.method(Game, 'findOneAndUpdate', (_query, { $setOnInsert: record }) => ({
+    lean: async () => {
+      slugs.push(record.slug);
+      if (record.slug === 'a-game') throw Object.assign(new Error('Duplicate slug'), { code: 11000, keyPattern: { slug: 1 } });
+      return record;
+    },
+  }));
+  const { local } = await drafts.select('939536', new mongoose.Types.ObjectId());
+  assert.deepEqual(slugs, ['a-game', 'a-game-2']);
+  assert.equal(local.record.id, 939536);
+  assert.equal(local.record.slug, 'a-game-2');
 });
 
 test('selecting a saved game needs no API and preserves manually edited data', async t => {

@@ -17,8 +17,9 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import OutsideClick from "../OutsideClick";
-import { BiCategory, BiChevronDown } from "react-icons/bi";
+import { BiCategory, BiChevronDown, BiJoystick } from "react-icons/bi";
 import { useGetCategoriesQuery } from "@/services/category/categoryApi";
+import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CategoryCard from "../skeletonLoading/CategoryCard";
@@ -76,7 +77,7 @@ const Categories = () => {
   return (
     <>
       <button
-        aria-label="دسته‌بندی‌ها، برندها و فروشگاه‌ها"
+        aria-label="دسته‌بندی‌ها، برندها، فروشگاه‌ها و بازی‌ها"
         className="border px-2.5 py-1.5 rounded flex flex-row items-center gap-x-0.5 hover:border-gray-400 transition-colors"
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -87,10 +88,10 @@ const Categories = () => {
       {isOpen && (
         <OutsideClick
           onOutsideClick={() => setIsOpen(false)}
-          className="absolute top-full start-0 w-80 h-96 overflow-y-auto bg-white border rounded p-4 flex flex-col gap-y-4"
+          className="absolute top-full start-0 w-80 max-w-[calc(100vw-2rem)] h-96 overflow-y-auto bg-white border rounded p-4 flex flex-col gap-y-4"
         >
           <section className="flex flex-col gap-y-4 h-full">
-            <div className="flex flex-row gap-x-2">
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
                 className={`text-xs px-2 py-1 border rounded ${
@@ -118,9 +119,24 @@ const Categories = () => {
               >
                 فروشگاه‌ها
               </button>
+              <button
+                type="button"
+                aria-pressed={tab === "games"}
+                className="text-xs px-2 py-1 border rounded aria-pressed:bg-black aria-pressed:text-white"
+                onClick={() => setTab("games")}
+              >
+                بازی
+              </button>
             </div>
 
             <div className="h-full overflow-y-auto scrollbar-hide">
+              {tab === "games" && (
+                <Link href="/games" onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 rounded border border-transparent p-2 text-sm hover:border-gray-400">
+                  <BiJoystick aria-hidden="true" className="h-6 w-6" />
+                  آرشیو بازی‌ها
+                </Link>
+              )}
               {tab === "categories" && (
                 <>
                   {categoriesLoading || !categories?.length ? (

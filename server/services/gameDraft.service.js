@@ -35,7 +35,7 @@ function draftValues(source, creator) {
     if (!doc.validateSync([key])) values[key] = doc.get(key);
   }
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120) || 'game';
-  return { ...values, id, name, title: name, slug: `${slug}-${id}`, status: source.release_date && new Date(source.release_date) > new Date() ? 'upcoming' : 'released', auto_draft: true, creator, gamebrain_source: source };
+  return { ...values, id, name, title: name, slug, status: source.release_date && new Date(source.release_date) > new Date() ? 'upcoming' : 'released', auto_draft: true, creator, gamebrain_source: source };
 }
 async function select(value, creator) {
   const id = sourceId(value);
@@ -53,9 +53,20 @@ async function select(value, creator) {
     const candidate = new Game(draftValues(source, creator)); await candidate.validate();
     const values = candidate.toObject();
     for (const key of ['_id', '__v', 'createdAt', 'updatedAt']) delete values[key];
-    try { record = await Game.findOneAndUpdate({ id }, { $setOnInsert: values }, { upsert: true, new: true, runValidators: true }).lean(); }
-    catch (error) { if (error.code !== 11000) throw error; record = await Game.findOne({ id }).lean(); if (!record) throw error; }
-    return { data: record.gamebrain_source || source, local: { record, created: true } };
+    const baseSlug = values.slug;
+    for (let attempt = 1; attempt <= 100; attempt += 1) {
+      const slug = attempt === 1 ? baseSlug : `${baseSlug}-${attempt}`;
+      try {
+        record = await Game.findOneAndUpdate({ id }, { $setOnInsert: { ...values, slug } }, { upsert: true, new: true, runValidators: true }).lean();
+        return { data: record.gamebrain_source || source, local: { record, created: true } };
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        record = await Game.findOne({ id }).lean();
+        if (record) return { data: record.gamebrain_source || source, local: { record, created: false } };
+        if (!error.keyPattern?.slug) throw error;
+      }
+    }
+    throw fail('Unable to allocate a unique game slug', 409);
   } catch { return { data: source, saveError: 'دریافت اطلاعات موفق بود، اما ذخیره خودکار انجام نشد. دوباره تلاش کنید یا ثبت نهایی را بزنید.' }; }
 }
 module.exports = { suggestions, select, draftValues };

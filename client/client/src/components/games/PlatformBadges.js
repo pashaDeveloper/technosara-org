@@ -21,7 +21,7 @@ export default function PlatformBadges({ platforms = [], value = "", onChange, c
         </div>
       ) : <HorizontalScroll label="انتخاب پلتفرم" showScrollbar={separate} scrollbarClassName="md:hidden" className={`${railClass} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7a316f]`}>
         {options.map((platform) => (
-          <button key={platform.id} type="button" aria-pressed={value === platform.id} onClick={() => onChange(platform.id)} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-1 text-base font-bold text-[#7a316f] transition-colors duration-300 hover:text-[#5a2969] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a316f] md:text-lg ${separate ? "h-14 w-32 justify-center rounded-2xl border border-[#d5bed2] bg-[#f2eaf1] px-2 hover:bg-[#eee0ec] aria-pressed:border-[#7a316f] aria-pressed:bg-[#e7d2e3] md:w-52" : "px-[7px]"}`}>
+          <button key={platform.id} type="button" aria-pressed={String(value).split(",").includes(platform.id)} onClick={() => onChange(platform.id)} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-1 text-base font-bold text-[#7a316f] transition-colors duration-300 hover:text-[#5a2969] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a316f] md:text-lg ${separate ? "h-14 w-32 justify-center rounded-2xl border border-[#d5bed2] bg-[#f2eaf1] px-2 hover:bg-[#eee0ec] aria-pressed:border-[#7a316f] aria-pressed:bg-[#e7d2e3] md:w-52" : "px-[7px]"}`}>
             <PlatformImage platform={platform} />
             <bdi className="md:hidden">{platform.short_name?.trim() || platform.title}</bdi>
             <bdi className="hidden md:inline">{platform.title}</bdi>
@@ -32,7 +32,7 @@ export default function PlatformBadges({ platforms = [], value = "", onChange, c
   );
 }
 
-function PlatformImage({ platform }) {
+export function PlatformImage({ platform }) {
   const src = imageUrl(platform.image);
   if (src) return <Image src={src} width={44} height={44} alt="" unoptimized className="h-11 w-11 object-contain" />;
   return null;
