@@ -6,8 +6,8 @@ import { HiOutlineAdjustments, HiOutlineX } from "react-icons/hi";
 
 import { gameCapabilityOptions } from "./gameCapabilityOptions";
 
-const optionClass = "flex min-h-11 cursor-pointer items-center gap-x-3 text-sm hover:text-pink-600";
-const controlClass = "!h-6 !w-6 shrink-0 !rounded-full !border-2 !border-pink-400 !text-pink-600 accent-pink-600 checked:!border-pink-600 checked:!bg-pink-600 focus:!ring-pink-400";
+const optionClass = "flex min-h-11 cursor-pointer items-center gap-x-3 text-sm text-gray-700 hover:text-gray-950";
+const controlClass = "!h-6 !w-6 shrink-0 !rounded-full !border-2 !border-gray-400 !text-pink-600 accent-pink-600 checked:!border-pink-600 checked:!bg-pink-600 focus:!ring-pink-400";
 
 function CapabilityFilters({ capabilities, onChange }) {
   return <fieldset className="flex flex-col gap-y-1">
@@ -98,7 +98,7 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
             <button type="button" aria-label="پاک کردن فیلترها" title="پاک کردن فیلترها" onClick={reset} className="mr-auto ml-2 rounded-full p-2 text-gray-500 hover:bg-gray-100"><HiOutlineX className="h-5 w-5" /></button>
             <button type="button" aria-label="بستن فیلترها" onClick={() => setActive(null)} className="rounded-full bg-gray-100 p-2 hover:bg-gray-200"><HiOutlineX className="h-5 w-5" /></button>
           </header>
-          <div role="tablist" aria-label="انواع فیلتر" className="mx-3 mt-3 grid shrink-0 grid-cols-4 gap-1.5 rounded-lg border border-pink-100 bg-pink-50 p-1">
+          <div role="tablist" aria-label="انواع فیلتر" className="mx-3 mt-3 grid shrink-0 grid-cols-4 gap-1.5 rounded-lg border border-gray-200 bg-gray-100 p-1">
             {mobileGroups.map((group) => (
               <button key={group.key} id={`tab-${group.key}`} type="button" role="tab" aria-selected={tab === group.key} aria-controls={`panel-${group.key}`} tabIndex={tab === group.key ? 0 : -1}
                 onClick={() => setTab(group.key)} onKeyDown={(event) => {
@@ -108,7 +108,7 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
                   const next = event.key === "Home" ? 0 : event.key === "End" ? mobileGroups.length - 1 : (index + (event.key === "ArrowLeft" ? 1 : -1) + mobileGroups.length) % mobileGroups.length;
                   setTab(mobileGroups[next].key);
                   document.getElementById(`tab-${mobileGroups[next].key}`)?.focus();
-                }} className="flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-xs font-semibold text-pink-800 focus-visible:outline-pink-600 aria-selected:bg-pink-600 aria-selected:text-white aria-selected:shadow-sm">
+                }} className="flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-xs font-semibold text-gray-600 focus-visible:outline-pink-600 aria-selected:bg-gray-700 aria-selected:text-white aria-selected:shadow-sm">
                 {group.title}
               </button>
             ))}
