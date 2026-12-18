@@ -164,9 +164,25 @@ function titleSlug(title) {
 async function inferredSony(title, fetcher, officialPage) {
   const slug = titleSlug(title);
   if (!slug) return null;
-  const html = await request(officialPage || `https://www.playstation.com/en-us/games/${slug}/`, {}, fetcher, false);
+  let html = '';
+  try {
+    html = await request(officialPage || `https://www.playstation.com/en-us/games/${slug}/`, {}, fetcher, false);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
   const urls = [...new Set(html.match(/https:\/\/store\.playstation\.com\/en-us\/(?:concept\/\d+|product\/[A-Z0-9_-]+)/g))];
-  if (!urls.length) throw fail('در صفحهٔ رسمی این بازی لینک فروشگاه سونی پیدا نشد.', 404);
+  if (!urls.length) {
+    const clean = value => String(value || '').replace(/[™®©]/g, '').replace(/^EA SPORTS\s+/i, '').trim();
+    const query = clean(title);
+    if (!query) return null;
+    const rows = await require('./storeDescriptions.service').sonyTitleRows(query, fetcher);
+    for (const name of [query, query + ' Standard Edition']) {
+      const matches = new Set(rows.filter(row => clean(row.title).toLowerCase() === name.toLowerCase()).map(row => row.url));
+      if (matches.size === 1) return sourceLink([...matches][0]);
+      if (matches.size > 1) break;
+    }
+    throw fail('برای دریافت DLC لینک دقیق بازی را از فروشگاه PlayStation انتخاب کنید.', 404);
+  }
   // The official game's own page supplies the product relationship; never use a fuzzy search result.
   return sourceLink(urls[0]);
 }
@@ -351,7 +367,7 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
         content.publication_status = 'published';
         await content.save();
       }
-      return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created: false, complete: true, warnings: preview.warnings };
+      return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created: false, ...require('./importCompletion').completion(content, 'dlc'), warnings: preview.warnings };
     }
     if (!content) {
       content = new Content({ ...preview.content, game_id: gameId, publication_status: 'published', creator: admin });
@@ -368,7 +384,7 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
     product.store_title = preview.title; product.store_url = preview.url; product.source = input.provider; product.is_official = Boolean(preview.parent_url); product.price = preview.price;
     await product.save();
     await require('./automaticMedia.service').enrich(content, game, 'dlc', preview.content);
-    return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created, warnings: preview.warnings };
+    return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created, ...require('./importCompletion').completion(content, 'dlc'), warnings: preview.warnings };
   } finally { active.delete(lock); }
 }
 module.exports = { SONY_ADDONS_HASH, sourceLink, inputLinks, sonyCache, sonyList, xboxList, normalizeXbox, normalizeSony, discoverDraft, previewOne, importOne };

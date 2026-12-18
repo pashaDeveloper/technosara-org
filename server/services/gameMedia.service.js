@@ -18,9 +18,12 @@ function xboxImages(data, media) {
   const byRole = roles => roles.flatMap(role => images.filter(row => row.ImagePurpose === role).map(row => row.Uri));
   if (media === 'screenshots') return { title: local.ProductTitle, screenshots: unique(byRole(['Screenshot'])) };
   if (media === 'box') {
-    const boxes = images.filter(row => ['BoxArt', 'Poster'].includes(row.ImagePurpose) &&
-      (!row.Width || !row.Height || row.Height > row.Width));
-    return { title: local.ProductTitle, box_images: unique(boxes.map(row => row.Uri)) };
+    const covers = unique(images.filter(row => ['BoxArt', 'Poster'].includes(row.ImagePurpose) &&
+      (!row.Width || !row.Height || Number(row.Height) > Number(row.Width))).map(row => row.Uri));
+    const box_images = covers.length ? covers : unique(images.filter(row =>
+      row.ImagePurpose === 'BrandedKeyArt' && Number(row.Width) > 0 &&
+      Number(row.Height) > Number(row.Width)).map(row => row.Uri));
+    return { title: local.ProductTitle, box_images };
   }
   const videos = (local.Videos || []).map(row => ({
     url: imageUrl(row.Uri), title: row.Title || row.Name, role: row.VideoPurpose,

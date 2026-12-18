@@ -1,10 +1,12 @@
 "use client";
 
 import HorizontalScroll from "../shared/HorizontalScroll";
+import Link from "next/link";
 import Image from "next/image";
 import { imageUrl } from "./details/gameDetailMedia";
 
-export default function PlatformBadges({ platforms = [], value = "", onChange, className = "mb-5", showAll = true, loading = false, separate = false }) {
+export default function PlatformBadges({ platforms = [], value = "", onChange, hrefFor, className = "mb-5", showAll = true, loading = false, separate = false }) {
+  const Badge = hrefFor ? Link : "button";
   const railClass = separate ? "h-16 items-center gap-2 px-1 md:h-[72px]" : "h-16 items-center gap-3 px-4 md:h-[72px] md:justify-between md:px-6";
   if (!loading && !platforms.length) return null;
   const options = showAll ? [{ id: "", title: "همه پلتفرم‌ها" }, ...platforms] : platforms;
@@ -21,11 +23,17 @@ export default function PlatformBadges({ platforms = [], value = "", onChange, c
         </div>
       ) : <HorizontalScroll label="انتخاب پلتفرم" showScrollbar={separate} scrollbarClassName="md:hidden" className={`${railClass} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7a316f]`}>
         {options.map((platform) => (
-          <button key={platform.id} type="button" aria-pressed={String(value).split(",").includes(platform.id)} onClick={() => onChange(platform.id)} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-1 text-base font-bold text-[#7a316f] transition-colors duration-300 hover:text-[#5a2969] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a316f] md:text-lg ${separate ? "h-14 w-32 justify-center rounded-2xl border border-[#d5bed2] bg-[#f2eaf1] px-2 hover:bg-[#eee0ec] aria-pressed:border-[#7a316f] aria-pressed:bg-[#e7d2e3] md:w-52" : "px-[7px]"}`}>
+          <Badge key={platform.id}
+            {...(hrefFor ? { href: hrefFor(platform.id) } : {
+              type: "button", "aria-pressed": String(value).split(",").includes(platform.id), onClick: () => onChange(platform.id),
+            })}
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-1 text-base font-bold transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 md:text-lg ${separate
+              ? "h-14 w-32 justify-center rounded-2xl border border-pink-200 bg-pink-50 px-2 text-pink-800 hover:bg-pink-100 focus-visible:outline-pink-700 aria-pressed:border-pink-600 aria-pressed:bg-pink-600 aria-pressed:text-white aria-pressed:hover:bg-pink-700 md:w-52"
+              : "px-[7px] text-[#7a316f] hover:text-[#5a2969] focus-visible:outline-[#7a316f]"}`}>
             <PlatformImage platform={platform} />
             <bdi className="md:hidden">{platform.short_name?.trim() || platform.title}</bdi>
             <bdi className="hidden md:inline">{platform.title}</bdi>
-          </button>
+          </Badge>
         ))}
       </HorizontalScroll>}
     </div>

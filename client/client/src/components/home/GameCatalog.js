@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useGetGamesQuery, useGetGameFiltersQuery } from "@/services/genre/genreApi";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import PlatformBadges from "../games/PlatformBadges";
 import GameCard from "../shared/GameCard";
 import HorizontalScroll from "../shared/HorizontalScroll";
 import { HiOutlineChevronLeft } from "react-icons/hi";
 
 export default function GameCatalog() {
-  const [platform, setPlatform] = useState("");
-  const { currentData, isFetching, isError, refetch } = useGetGamesQuery({ limit: 12, ...(platform ? { platform } : {}) });
+  const { currentData, isFetching, isError, refetch } = useGetGamesQuery({ limit: 12 });
   const options = useGetGameFiltersQuery();
   const games = currentData?.data || [];
   const rail = useRef(null);
@@ -29,9 +28,9 @@ export default function GameCatalog() {
   };
 
   return (
-    <section dir="rtl" aria-label="بازی‌ها" aria-busy={isFetching || options.isLoading} className="mt-3 flex min-w-0 max-w-full flex-col gap-5">
-      <PlatformBadges platforms={options.data?.data?.platforms} value={platform}
-        onChange={id => setPlatform(current => current === id ? "" : id)} className="max-md:rounded-none max-md:border-x-0" showAll={false} loading={options.isLoading} />
+    <section dir="rtl" aria-label="بازی‌ها" aria-busy={isFetching || options.isLoading} className="flex min-w-0 max-w-full flex-col gap-5">
+      <PlatformBadges platforms={options.data?.data?.platforms}
+        hrefFor={id => `/games?platform=${encodeURIComponent(id)}`} className="max-md:rounded-none max-md:border-x-0" showAll={false} loading={options.isLoading} />
       {isFetching ? (
         <div aria-hidden="true" className="flex gap-3 overflow-hidden px-4 pb-3 motion-safe:animate-pulse md:-mx-5">
           {Array.from({ length: 7 }, (_, index) => (
@@ -53,7 +52,7 @@ export default function GameCatalog() {
           <HorizontalScroll railRef={rail} label="فهرست بازی‌ها؛ برای دیدن موارد بیشتر افقی پیمایش کنید" className="games-scroll flex w-full min-w-0 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
             {games.map((game) => <GameCard key={game._id} game={game} compact />)}
           </HorizontalScroll>
-          <Link href={platform ? `/games?platform=${encodeURIComponent(platform)}` : "/games"} onClick={advance}
+          <Link href="/games" onClick={advance}
             aria-label="بازی‌های بعدی یا نمایش همه در انتهای ردیف"
             className="absolute left-0 top-[88px] z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border bg-white text-gray-600 shadow-sm transition-colors hover:bg-pink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 md:top-28 md:-translate-x-1/2">
             <HiOutlineChevronLeft aria-hidden="true" className="h-5 w-5" />

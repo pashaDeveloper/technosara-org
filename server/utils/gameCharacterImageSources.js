@@ -1,4 +1,16 @@
 const gameWikis = [
+  [/^dying light\b/, 'dyinglight', 'Dying Light Wiki'],
+  [/^borderlands\b/, 'borderlands', 'Borderlands Wiki'],
+  [/^elden ring\b/, 'eldenring', 'Elden Ring Wiki'],
+  [/^call of duty\b/, 'callofduty', 'Call of Duty Wiki'],
+  [/^metal gear\b/, 'metalgear', 'Metal Gear Wiki'],
+  [/^uncharted\b/, 'uncharted', 'Uncharted Wiki'],
+  [/^nba 2k\b|^nba 2k\d/, 'nba2k', 'NBA 2K Wiki'],
+  [/^tekken(?:\b|\d)/, 'tekken', 'Tekken Wiki'],
+  [/^street fighter(?:\b|\d)/, 'streetfighter', 'Street Fighter Wiki'],
+  [/^mortal kombat(?:\b|\d)/, 'mortalkombat', 'Mortal Kombat Wiki'],
+  [/^soulcalibur\b/, 'soulcalibur', 'Soulcalibur Wiki'],
+  [/^dead or alive\b/, 'deadoralive', 'Dead or Alive Wiki'],
   [/^(?:the )?witcher\b/, 'witcher', 'Witcher Wiki'],
   [/^red dead redemption\b/, 'reddead', 'Red Dead Wiki'],
   [/^ghost of (?:tsushima|yotei)\b/, 'ghostfranchise', 'Ghost Wiki'],
@@ -16,10 +28,12 @@ const fandomCommunities = new Map([
   ...gameWikis.map(([, community]) => [community, community]),
   ['reddeadredemption', 'reddead'],
   ['ghostoftsushima', 'ghostfranchise'],
+  ['mkwikia', 'mortalkombat'],
 ]);
 
 const storedImageUrl = new RegExp(
   '^https://(?:commons\\.wikimedia\\.org/wiki/Special:FilePath/|upload\\.wikimedia\\.org/wikipedia/commons/|' +
+  'drop-assets\\.ea\\.com/images/|www\\.thesmackdownhotel\\.com/images/|' +
   'gta\\.wiki/images/|static\\.wikia\\.nocookie\\.net/(?:' + [...fandomCommunities.keys()].join('|') +
   ')/images/|res\\.cloudinary\\.com/[^/]+/image/upload/)',
 );
@@ -35,4 +49,14 @@ function fandomImage(value) {
   return { url, headers: { referer: `https://${wiki}.fandom.com/` } };
 }
 
-module.exports = { fandomImage, gameWikis, storedImageUrl };
+function characterImageSource(value) {
+  const fandom = fandomImage(value);
+  if (fandom) return fandom;
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.origin !== 'https://www.thesmackdownhotel.com' || url.username || url.password ||
+      url.search || url.hash || !/^\/images\/.+\.(?:avif|webp|png|jpe?g)$/i.test(url.pathname)) return null;
+  return { url };
+}
+
+module.exports = { characterImageSource, fandomImage, gameWikis, storedImageUrl };

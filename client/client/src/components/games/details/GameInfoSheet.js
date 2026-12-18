@@ -319,13 +319,15 @@ function ResourceList({ rows, trophy, isXbox, page, setPage, gameTitle }) {
       <ol className="grid gap-2" start={start + 1}>
         {rows.slice(start, start + resourcePageSize).map((item, index) => {
           const title = item.title_fa || item.name_fa || item.title || item.name;
-          const description = trophy && (item.description_fa || item.description);
+          const description = trophy ? item.description_fa || item.description
+            : [item.short_description_fa, item.description_fa, item.short_description, item.description,
+              item.short_description_en, item.description_en].find(value => value?.trim());
           const details = trophy ? trophyDetails(item) : [];
           const grade = medals.find(([key]) => key === item.achievement_type)?.[1];
           const text = (
             <>
               <bdi className="block break-words text-right text-[14px] leading-5 text-[var(--ink)]">{title}</bdi>
-              {description && <p dir="auto" className="mt-0.5 break-words text-right text-[12px] leading-[18px] text-[var(--ink-3)]">{description}</p>}
+              {description && <p dir="auto" className={`mt-0.5 break-words text-right text-[12px] leading-[18px] text-[var(--ink-3)] ${trophy ? "" : "line-clamp-2"}`}>{description}</p>}
             </>
           );
           return (
@@ -346,7 +348,7 @@ function ResourceList({ rows, trophy, isXbox, page, setPage, gameTitle }) {
                 </div>}
               </div>
               {details.length > 0 && <TrophyDetails title={title} fields={details} />}
-              {!trophy && <GameDownloadBadges links={item.download_links} />}
+              {!trophy && <GameDownloadBadges links={item.download_links} light collapsible dlc />}
             </li>
           );
         })}
@@ -385,7 +387,10 @@ function System({ requirements, titleId }) {
   const [tier, setTier] = useState(() => requirements?.recommended && !requirements.minimum ? "recommended" : "minimum");
   const data = requirements?.[tier];
   const rows = [
-    ...requirementFields.map(([key, label]) => [label, typeof data?.[key] === "string" ? data[key] : ""]),
+    ...requirementFields.map(([key, label]) => {
+      const value = key === "additional_notes" ? data?.additional_notes_fa || data?.[key] : data?.[key];
+      return [label, typeof value === "string" ? value : ""];
+    }),
     ...asArray(data?.other).map(item => [item?.label || "مشخصات", item?.value]),
   ];
   return (

@@ -154,7 +154,7 @@ async function importOne(gameId, body, admin, fetcher = fetch) {
         content.publication_status = 'published';
         await content.save();
       }
-      return { app_id: childId, content_id: content._id, content: content.toObject(), title: content.title, created: false, complete: true, warnings: [] };
+      return { app_id: childId, content_id: content._id, content: content.toObject(), title: content.title, created: false, ...require('./importCompletion').completion(content, 'dlc'), warnings: [] };
     }
     if (!content) content = new Content({ ...fields, game_id: gameId, publication_status: 'published', creator: admin });
     // Preserve editorial fields on subsequent syncs; retain the entire current provider response.
@@ -174,7 +174,7 @@ async function importOne(gameId, body, admin, fetcher = fetch) {
     else product.price = data.is_free ? { value: 0 } : undefined;
     await product.save();
     await require('./automaticMedia.service').enrich(content, savedGame, 'dlc', fields);
-    return { app_id: childId, content_id: content._id, content: content.toObject(), title: content.title, created, warnings: contentWarnings(fields) };
+    return { app_id: childId, content_id: content._id, content: content.toObject(), title: content.title, created, ...require('./importCompletion').completion(content, 'dlc'), warnings: contentWarnings(fields) };
   } finally { active.delete(lock); }
 }
 module.exports = { steamId, appId, read, details, normalizeDlc, inputParents, discoverDraft, previewOne, discover, importOne };

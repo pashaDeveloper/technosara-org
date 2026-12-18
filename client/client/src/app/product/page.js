@@ -22,6 +22,7 @@ import Banner2 from "@/components/home/Banner2";
 import Container from "@/components/shared/Container";
 import Main from "@/components/shared/layouts/Main";
 import { useGetProductQuery } from "@/services/product/productApi";
+import { CardProgress } from "@/components/shared/CardLink";
 import { useSearchParams } from "next/navigation";
 import React, { useEffect, useMemo } from "react";
 import { toast } from "react-hot-toast";
@@ -44,6 +45,7 @@ const Detail = () => {
 
   return (
     <Main>
+      {productLoading && <CardProgress />}
       <Container>
         <div className="h-full w-full flex flex-col gap-y-20">
           <div className="grid grid-cols-12 gap-8">

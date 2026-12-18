@@ -4,6 +4,13 @@ const authorize = require("../middleware/authorize.middleware");
 const gameController = require("../controllers/game.controller");
 
 const router = express.Router();
+const storyAssistant = require('../services/storyAssistant.service');
+router.get('/story-assistant', verify, authorize('superAdmin', 'admin'), storyAssistant.targets);
+router.post('/story-assistant', verify, authorize('superAdmin', 'admin'), storyAssistant.handler);
+router.post('/story-assistant/generate', verify, authorize('superAdmin', 'admin'), require('../services/storyGenerator.service').handler);
+router.post('/story-assistant/details', verify, authorize('superAdmin', 'admin'), require('../services/storyDetails.service').handler);
+router.patch('/story-assistant/:id', verify, authorize('superAdmin', 'admin'), storyAssistant.apply);
+router.post('/story-draft', verify, authorize('superAdmin', 'admin'), require('../services/gameStoryDraft.service').handler);
 router.get('/xbox-download-titles', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   const { title, productId } = req.query;
   if ((!title && !productId) || (title !== undefined && (typeof title !== 'string' || title.trim().length < 2 || title.length > 200)) ||
@@ -103,7 +110,7 @@ router.post('/media/import', verify, authorize('superAdmin', 'admin'), async (re
   try {
     const field = req.body.fieldName;
     const video = ['video', 'trailer', 'gameplay', 'micro_trailer'].includes(field);
-    if (!video && !['thumbnail', 'detail_banner', 'detail_poster', 'detail_gif', 'screenshot', 'cover', 'logo'].includes(field)) return res.status(400).json({ description: 'نوع رسانه معتبر نیست.' });
+    if (!video && !['gameplay_thumbnail', 'trailer_thumbnail', 'thumbnail', 'detail_banner', 'detail_poster', 'detail_gif', 'screenshot', 'cover', 'logo'].includes(field)) return res.status(400).json({ description: 'نوع رسانه معتبر نیست.' });
     if (!String(req.body.gameTitle || '').trim()) return res.status(400).json({ description: 'ابتدا نام بازی را وارد کنید.' });
     const remote = require('../services/remoteImage.service');
     const steamVideo = video ? require('../services/steamVideoDownload.service') : null;

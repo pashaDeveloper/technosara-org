@@ -21,7 +21,8 @@ const api = nabApi.injectEndpoints({
 });
 
 const roleLabels = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
-const photoSrc = url => url.startsWith('https://static.wikia.nocookie.net/')
+const photoSrc = url => (url.startsWith('https://static.wikia.nocookie.net/') ||
+  url.startsWith('https://www.thesmackdownhotel.com/images/'))
   ? apiUrl('/games/missions/source/image?url=' + encodeURIComponent(url)) : url;
 
 function CharacterRow({ character, title, disabled, loading, onPick }) {

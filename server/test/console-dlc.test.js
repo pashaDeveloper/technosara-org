@@ -42,6 +42,44 @@ function fixture({ xboxPages, sonyPages, sonyProductOverride } = {}) {
   };
   return { fetcher, calls };
 }
+test('missing marketing page falls back to one exact Sony title and verifies DLC details', async () => {
+  const official = fixture();
+  const fetcher = async (url, options) => {
+    if (url.startsWith('https://www.playstation.com/')) return new Response('', { status: 404 });
+    if (url.includes('/chihiro/')) {
+      assert.match(url, /\/UFC%206\?/);
+      return Response.json({ links: [{ name: 'UFC® 6 - Expansion Pass', id: 'WRONGPRODUCT01' }, { name: 'UFC® 6', id: sonyId }] });
+    }
+    return official.fetcher(url, options);
+  };
+  const game = { title: 'EA SPORTS™ UFC® 6', psxhub_title: '' };
+  const result = await service.discoverDraft(game, fetcher);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.items[0].parent_url, 'https://store.playstation.com/en-us/product/' + sonyId);
+  const preview = await service.previewOne({ ...game, provider: 'playstation', app_id: sonyId, parent_app_id: 'concept/201930' }, fetcher);
+  assert.equal(preview.content.title, sonyProduct.name);
+});
+
+test('Sony discovery accepts a unique Standard Edition and skips upgrade packs and special editions', async () => {
+  const official = fixture();
+  const links = [
+    { name: 'WWE 2K26 Standard to Monday Night War Upgrade', id: 'UPGRADEPACK01' },
+    { name: 'WWE 2K26 Attitude Era Edition', id: 'OTHEREDITION01' },
+    { name: 'WWE 2K26 Standard Edition', id: sonyId },
+  ];
+  const fetcher = async (url, options) => {
+    if (url.startsWith('https://www.playstation.com/')) return new Response('', { status: 404 });
+    if (url.includes('/chihiro/')) return Response.json({ links });
+    return official.fetcher(url, options);
+  };
+  const game = { title: 'WWE 2k26', psxhub_title: '' };
+  const result = await service.discoverDraft(game, fetcher);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.items[0].parent_url, 'https://store.playstation.com/en-us/product/' + sonyId);
+  links.push({ name: 'WWE 2K26 Standard Edition', id: 'ANOTHERREGION01' });
+  assert.equal((await service.discoverDraft(game, fetcher)).items.length, 0);
+});
+
 test('only accepts official HTTPS product links, deduplicating cloud and store URLs', () => {
   assert.equal(service.sourceLink('https://www.xbox.com/en-US/play/games/XXX/' + parentId).id, parentId);
   for (const url of ['https://www.xbox.com.evil.test/game/' + parentId, 'https://user:pass@www.xbox.com/game/' + parentId, 'http://www.xbox.com/game/' + parentId]) assert.equal(service.sourceLink(url), null);

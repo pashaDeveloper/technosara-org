@@ -33,21 +33,29 @@ async function refreshDlcCover(content, game, source, price) {
 const translations = new Map();
 async function persian(text) {
   if (!text?.trim()) return '';
+  if (!/\p{L}/u.test(text)) return text;
   if (/[\u0600-\u06ff]/.test(text)) return text;
   if (translations.has(text)) return translations.get(text);
   const result = await require('./translation.service').translatePersian(text, undefined, { sourceLanguage: 'en', targetLanguage: 'fa', longText: true });
-  if (!/[\u0600-\u06ff]/.test(result.translation || '')) throw new Error('ترجمه فارسی دریافت نشد.');
+  if (!/[\u0600-\u06ff]/.test(result.translation || '')) throw Object.assign(new Error('پاسخ سرویس ترجمه حروف فارسی نداشت.'), { status: 502 });
   if (translations.size >= 1000) translations.delete(translations.keys().next().value);
   translations.set(text, result.translation); return result.translation;
 }
 async function enrich(doc, game, kind, source = {}) {
+  const reasons = [];
+  const labels = { name: 'نام تروفی', title: 'عنوان DLC', description: 'توضیحات', short_description: 'توضیح کوتاه', locked_description: 'توضیح تروفی قفل‌شده' };
+  function record(code, step, error) {
+    errors.push(code);
+    const reason = error?.status ? error.message : error?.code || 'خطای داخلی سرویس';
+    reasons.push(`${step} — ${reason}`);
+  }
   const errors = [], keys = kind === 'trophy' ? ['name', 'description', 'locked_description'] : ['title', 'description', 'short_description'];
   // Commit English source text first, independently of translation or storage.
   for (const key of keys) if (!doc[`${key}_en`]) doc[`${key}_en`] = source[key] ?? doc[key] ?? '';
   await doc.save();
   for (const key of keys) {
     try { if (!doc[`${key}_fa`] && doc[`${key}_en`]) doc[`${key}_fa`] = await persian(require('./dlcLocalization.service').plainDescription(doc[`${key}_en`])); }
-    catch { errors.push(`translation:${key}`); }
+    catch (error) { if (kind !== 'dlc') record(`translation:${key}`, 'ترجمهٔ ' + labels[key], error); }
   }
   if (kind === 'dlc') {
     if (doc.description_fa && (!doc.description || doc.description === doc.description_en)) doc.description = doc.description_fa;
@@ -55,17 +63,17 @@ async function enrich(doc, game, kind, source = {}) {
   }
   await doc.save();
   try { await saveImage(doc, game, kind, doc.name_en || doc.title_en, kind === 'trophy' ? 'icon_url' : 'image', kind === 'trophy' ? 'source_icon_url' : 'source_image_url'); }
-  catch { errors.push('image'); }
+  catch (error) { record('image', kind === 'dlc' ? 'تصویر کاور' : 'تصویر تروفی', error); }
   if (kind === 'dlc') {
     const copies = { ...doc.screenshot_storage };
     for (const [index, url] of (doc.screenshots || []).entries()) {
       if (['arvan', 'cloudinary'].some(provider => copies[index]?.[provider]?.image?.url === url)) continue;
       const imageDoc = { image: url, async save() { const old = doc.screenshots[index]; doc.screenshots[index] = this.image; copies[index] = this.image_storage; doc.screenshot_storage = copies; doc.markModified?.('screenshot_storage'); try { await doc.save(); } catch (error) { doc.screenshots[index] = old; delete copies[index]; throw error; } } };
       try { await saveImage(imageDoc, game, kind, doc.title_en, 'image', 'source_image_url', 'screenshot'); }
-      catch { errors.push(`screenshot:${index}`); }
+      catch (error) { record(`screenshot:${index}`, 'تصویر گالری شمارهٔ ' + (index + 1), error); }
     }
   }
   doc.import_errors = errors; await doc.save();
-  if (errors.length) throw Object.assign(new Error('اطلاعات انگلیسی ذخیره شد؛ تکمیل ترجمه یا آپلود خودکار تصاویر ناموفق بود. تلاش مجدد موارد موفق را حفظ می‌کند.'), { status: 502 });
+  if (errors.length) throw Object.assign(new Error(reasons.slice(0, 3).join(' • ')), { status: 502 });
 }
 module.exports = { enrich, saveImage, refreshDlcCover, persian, slug };

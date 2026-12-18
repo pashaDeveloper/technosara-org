@@ -16,7 +16,8 @@
 "use client";
 
 import Banner1 from "@/components/home/Banner1";
-import GenreTabs from "@/components/home/GenreTabs";
+import Container from "@/components/shared/Container";
+import GameCatalog from "@/components/home/GameCatalog";
 import Banner2 from "@/components/home/Banner2";
 import ExpertChoice from "@/components/home/ExpertChoice";
 import NewArrivals from "@/components/home/NewArrivals";
@@ -31,7 +32,11 @@ export default function Home() {
         <main className="flex flex-col gap-y-20 w-full">
           <Banner1 />
           <AmazingDeals />
-          <GenreTabs />
+          <Container className="-mt-12">
+            <div className="-mx-4 border-y border-[#d5bed2] bg-[#f2eaf1] py-3 transition-colors duration-100 hover:border-[#7a316f] hover:bg-[#eee0ec] focus-within:border-[#7a316f] focus-within:bg-[#eee0ec] md:mx-0 md:rounded-2xl md:border md:p-5">
+              <GameCatalog />
+            </div>
+          </Container>
           <NewArrivals />
           <Banner2 />
           <ExpertChoice />

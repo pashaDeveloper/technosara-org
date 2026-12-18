@@ -126,7 +126,7 @@ router.post('/wiki-images', ...admins, async (req, res, next) => {
 
 router.get('/image', async (req, res) => {
   const { url } = req.query;
-  const source = typeof url === 'string' && url.length <= 2000 && require('../utils/gameCharacterImageSources').fandomImage(url);
+  const source = typeof url === 'string' && url.length <= 2000 && require('../utils/gameCharacterImageSources').characterImageSource(url);
   if (!source) return res.sendStatus(400);
   try {
     const response = await fetch(source.url, {

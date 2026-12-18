@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const { storedImageUrl } = require('../utils/gameCharacterImageSources');
 
 const character = new mongoose.Schema({
-  id: { type: String, required: true, match: /^(?:Q[1-9]\d*|manual-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/ },
+  id: { type: String, required: true, match: /^(?:Q[1-9]\d*|roster-[a-f0-9]{24}|manual-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/ },
   name: { type: String, required: true, maxlength: 300 },
   description: { type: String, maxlength: 2000 },
   description_fa: { type: String, maxlength: 2000 },

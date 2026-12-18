@@ -199,8 +199,9 @@ module.exports = function imageUpload(folder, provider) {
               .replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "untitled";
             const previous = req.uploadedFiles[field.name][index];
             const gameTypes = { thumbnail: 'card', detail_banner: 'cover', detail_poster: 'poster', detail_gif: 'animated', screenshot: 'screenshot', cover: 'cover', logo: 'logo' };
-            const role = gameTypes[field.name] || field.name;
-            const path = folder === 'games' ? `game/${slug}${role === 'screenshot' ? '/screenshot' : ''}` : `${folder}/${slug}/${field.name}`;
+            const videoFolder = { gameplay_thumbnail: 'gameplay', trailer_thumbnail: 'trailer' }[field.name];
+            const role = videoFolder ? 'thumbnail' : gameTypes[field.name] || field.name;
+            const path = folder === 'games' ? `game/${slug}${videoFolder ? '/' + videoFolder : role === 'screenshot' ? '/screenshot' : ''}` : `${folder}/${slug}/${field.name}`;
             const copies = { ...previous?.copies, ...await module.exports.uploadPair(path, file.buffer, null, clients, provider, track, folder === 'games' ? role : '', contentType) };
             const primary = copies.arvan || copies.cloudinary;
             const uploaded = {

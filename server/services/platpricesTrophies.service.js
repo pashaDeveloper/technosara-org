@@ -114,7 +114,7 @@ async function importCollection(gameId, data, admin) {
       for (const key of Object.keys(metadata)) delete insert[key];
       const achievement = await Achievement.findOneAndUpdate(identity, { $setOnInsert: insert, ...(Object.keys(metadata).length ? { $set: metadata } : {}) }, { upsert: true, new: true, runValidators: true });
       try { if (!require('./importCompletion').completion(achievement, 'trophy').complete) await require('./automaticMedia.service').enrich(achievement, game, 'trophy', row); }
-      catch { failures.push(row.external_id); }
+      catch (error) { failures.push(`${row.name || row.external_id} — ${error.status ? error.message : 'ثبت اطلاعات تروفی ناموفق بود.'}`); }
       const progress = data.account_progress?.find(item => item.external_id === row.external_id);
       if (progress) {
         const { external_id, ...snapshot } = progress;
@@ -123,7 +123,7 @@ async function importCollection(gameId, data, admin) {
     }
     group.total_achievements = await Achievement.countDocuments({ achievement_group_id: group._id });
     await group.save();
-    if (failures.length) throw fail(`${failures.length} تروفی ذخیره شد اما ترجمه یا آپلود تصویرش کامل نشد؛ تلاش مجدد فقط موارد ناقص را تکمیل می‌کند.`, 502);
+    if (failures.length) throw fail(`تکمیل ${failures.length} تروفی ناموفق بود. ${failures.slice(0, 3).join(' • ')}`, 502);
     return { saved: data.total, total: data.total, group_id: group._id };
   } finally { active.delete(lock); }
 }

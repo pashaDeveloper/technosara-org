@@ -9,6 +9,7 @@ const schema = new mongoose.Schema({
   },
   // GameBrain themes are { value, name }; other fields are local metadata.
   value: { type: String, trim: true, default: undefined },
+  name_fa: { type: String, trim: true },
   name_en: {
     type: String,
     trim: true,

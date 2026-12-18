@@ -5,6 +5,8 @@ function completion(doc, kind) {
   const isStored = (copies, url) => ['arvan', 'cloudinary'].some(provider => copies?.[provider]?.image?.url === url);
   const uploaded = (!image || isStored(doc.image_storage, image)) &&
     (kind !== 'dlc' || (doc.screenshots || []).every((url, index) => isStored(doc.screenshot_storage?.[index], url)));
-  return { registered: true, translated, uploaded, complete: translated && uploaded && !doc.import_errors?.length };
+  // Older DLC imports may still carry translation errors despite having saved the original text.
+  const blocked = doc.import_errors?.some(code => kind !== 'dlc' || !code.startsWith('translation:'));
+  return { registered: true, translated, uploaded, complete: (kind === 'dlc' || translated) && uploaded && !blocked };
 }
 module.exports = { completion };

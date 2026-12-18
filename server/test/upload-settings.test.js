@@ -64,6 +64,13 @@ test('game uploads use role and game folders and preserve original images regard
   } }));
   const app = express();
   app.post('/', storage('games', 'cloudinary').single('screenshot'), (req, res) => { req.commitUploads(); res.json(req.uploadedFiles.screenshot[0]); });
+  for (const kind of ['gameplay', 'trailer']) {
+    const field = kind + '_thumbnail';
+    app.post('/' + kind, storage('games', 'cloudinary').single(field), (req, res) => {
+      req.commitUploads();
+      res.json(req.uploadedFiles[field][0]);
+    });
+  }
   app.post('/card', storage('games', 'cloudinary').single('thumbnail'), (req, res) => { req.commitUploads(); res.json(req.uploadedFiles.thumbnail[0]); });
   const base = await serve(t, app);
   const input = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#f36' } }).png().toBuffer();
@@ -84,6 +91,16 @@ test('game uploads use role and game folders and preserve original images regard
   assert.ok(!cardData.key.includes('platform-')); assert.ok(!cardData.key.includes('quality'));
   assert.equal((await fetch(base, { method: 'POST', body: form('') })).status, 400);
   assert.equal(files.size, 2);
+  for (const kind of ['gameplay', 'trailer']) {
+    const body = new FormData();
+    body.append('gameTitle', 'Test Game');
+    body.append(kind + '_thumbnail', new Blob([input]), 'shot.png');
+    const result = await fetch(base + '/' + kind, { method: 'POST', body });
+    assert.equal(result.status, 200);
+    const { key } = await result.json();
+    assert.ok(key.startsWith('game/test-game/' + kind + '/thumbnail-'));
+    assert.deepEqual(files.get(key), input);
+  }
 });
 
 test('video upload compresses the stored asset, generates a preview, and registers cleanup', async t => {

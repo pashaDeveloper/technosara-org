@@ -1,4 +1,9 @@
+const { modeSlug } = require('../utils/gameCapabilities');
 const GameMode = require("../models/gameMode.model");
+
+function duplicateMode(res) {
+  return res.status(409).json({ acknowledgement: false, message: 'این حالت بازی قبلاً ثبت شده است.' });
+}
 
 /* add new gameMode */
 exports.addGameMode = async (req, res) => {
@@ -12,7 +17,7 @@ exports.addGameMode = async (req, res) => {
       name_fa: body.name_fa,
       name_en: body.name_en,
       image: body.image,
-      slug: body.slug,
+      slug: modeSlug(body.slug),
       description: body.description,
       sort_order: (lastGameMode?.sort_order ?? -1) + 1,
       is_active: body.is_active,
@@ -28,6 +33,7 @@ exports.addGameMode = async (req, res) => {
       description: "حالت بازی با موفقیت ایجاد شد"
     });
   } catch (error) {
+    if (error.code === 11000) return duplicateMode(res);
     if (error.status === 400) return res.status(400).json({ message: error.message });
     console.error("Error in addGameMode:", error);
     res.status(error.name === 'ValidationError' ? 400 : error.code === 11000 ? 409 : 500).json({
@@ -49,7 +55,7 @@ exports.getGameModes = async (req, res) => {
 
     const query = {};
     if (search) {
-      query.$or = [{ name: { $regex: search, $options: 'i' } }, { name_en: { $regex: search, $options: 'i' } }];
+      query.$or = ['name', 'name_fa', 'name_en'].map(field => ({ [field]: { $regex: search, $options: 'i' } }));
     }
     if (req.query.status) {
       query.is_active = req.query.status === "active";
@@ -100,12 +106,18 @@ exports.updateGameMode = async (req, res) => {
       name_fa: body.name_fa,
     name_en: body.name_en,
     ...(body.image !== undefined ? { image: body.image } : {}),
-    slug: body.slug,
+    slug: modeSlug(body.slug),
     description: body.description,
     is_active: body.is_active
   };
 
-  const saved = await GameMode.findByIdAndUpdate(req.params.id, updatedGameMode, { runValidators: true });
+  let saved;
+  try {
+    saved = await GameMode.findByIdAndUpdate(req.params.id, updatedGameMode, { runValidators: true });
+  } catch (error) {
+    if (error.code === 11000) return duplicateMode(res);
+    throw error;
+  }
   if (!saved) return res.status(404).json({ acknowledgement: false, message: "Record not found" });
   await require('../utils/imageUpload').finishImageReplacement(req, res, saved.image_storage);
 

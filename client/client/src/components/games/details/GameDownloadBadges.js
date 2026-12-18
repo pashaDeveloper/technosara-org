@@ -46,14 +46,17 @@ function DownloadCollapse({ title, totalSize, action, children, className, colla
 
   return (
     <div className={className}>
-      <div className={compact ? "grid min-w-0 grid-cols-2 items-center gap-2 rounded-[9px] bg-white px-3 py-2 md:flex" : "flex items-center"}>
+      <div className={compact ? "flex min-w-0 flex-wrap items-center gap-2 rounded-[9px] bg-white px-3 py-2"
+        : action ? "flex flex-wrap items-center gap-1 p-1" : "flex items-center"}>
         <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}
-          className={compact ? "col-span-2 flex min-w-0 flex-1 items-center gap-2 text-start text-sm font-normal" : headingClass + " min-w-0"}>
+          className={compact ? "flex min-w-0 flex-auto basis-96 items-center gap-2 text-start text-sm font-normal"
+            : action ? "flex flex-auto items-center gap-1 rounded-lg px-1 py-1 text-start" : headingClass + " min-w-0"}>
           <FiChevronDown aria-hidden="true" className={`shrink-0 text-rose-700 motion-safe:transition-transform ${open ? "" : "rotate-90"}`} />
           {title}
+          {!compact && totalSize}
         </button>
-        {totalSize && <div className="min-w-0 justify-self-start">{totalSize}</div>}
-        {action && <div className="min-w-0 justify-self-end md:shrink-0">{action}</div>}
+        {compact && totalSize && <div className="max-w-full">{totalSize}</div>}
+        {action && <div className="ms-auto max-w-full">{action}</div>}
       </div>
       <div id={panelId} inert={open ? undefined : ""} aria-hidden={!open}
         className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300 motion-safe:ease-in-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
@@ -113,7 +116,7 @@ function openDownload(event) {
   }
 }
 
-function DownloadList({ links, light, grouped = false, singleRegion, sharedVersion, sharedGameCode }) {
+function DownloadList({ links, light, grouped = false, singleRegion, sharedVersion, sharedGameCode, dlc = false }) {
   const dark = !light && !grouped;
   const neutral = (grouped ? " bg-rose-100 text-rose-900" : " bg-slate-100 text-slate-800")
     + (dark ? " dark:bg-slate-800 dark:text-slate-100" : "");
@@ -126,7 +129,7 @@ function DownloadList({ links, light, grouped = false, singleRegion, sharedVersi
     {links.map(({ platform_id, platform, url, bytes, region, kind, filename, version, partNumber, gameCode }, index) => (
       <li key={(platform_id || platform) + url + index} className={`flex flex-wrap items-center gap-2 rounded-[10px] border p-2 ${grouped ? "border-red-300 bg-white" : light ? "border-slate-200" : "border-[var(--line-2)]"}`}>
         {!grouped && <bdi className={badge + neutral}>{platform}</bdi>}
-        {(bytes > 0 || partNumber != null) && (
+        {dlc ? <bdi dir="ltr" className={badge + neutral}>#{partNumber ?? index + 1}</bdi> : (bytes > 0 || partNumber != null) && (
           <span className="inline-flex items-center gap-1">
             {partNumber != null && <bdi dir="ltr" className={badge + neutral} aria-label={`قسمت ${partNumber}`}>#{partNumber}</bdi>}
             {bytes > 0 && <bdi className={metadata}>{sizeFormat.format(bytes / 1e9)} GB</bdi>}
@@ -134,8 +137,8 @@ function DownloadList({ links, light, grouped = false, singleRegion, sharedVersi
         )}
         {(singleRegion || (!grouped && region)) && <bdi className={metadata}>{singleRegion || region}</bdi>}
         {!grouped && kinds[kind] && <bdi className={badge + neutral}>{kinds[kind]}</bdi>}
-        {version && version !== sharedVersion && <bdi className={metadata}>{version}</bdi>}
-        {gameCode && gameCode !== sharedGameCode && <bdi className={metadata}>{gameCode}</bdi>}
+        {!dlc && version && version !== sharedVersion && <bdi className={metadata}>{version}</bdi>}
+        {!dlc && gameCode && gameCode !== sharedGameCode && <bdi className={metadata}>{gameCode}</bdi>}
         <span className="ms-auto inline-flex shrink-0 items-center gap-2">
           <a href={url} target="_blank" rel="noreferrer" onClick={openDownload} title={filename ? `دانلود ${filename}` : "دانلود"}
             aria-label={partNumber != null ? `دانلود قسمت ${partNumber}` : "دانلود"} className={download}>
@@ -150,10 +153,8 @@ function DownloadList({ links, light, grouped = false, singleRegion, sharedVersi
   </ul>;
 }
 
-function DownloadGroup({ title, region, links, light }) {
-  const { version, gameCode } = links[0];
-  const sharedVersion = version && links.every(link => link.version === version) ? version : undefined;
-  const sharedGameCode = gameCode && links.every(link => link.gameCode === gameCode) ? gameCode : undefined;
+function downloadSummary(links, accessibleLabel, dlc = false) {
+  const dlcBadge = "rounded-md border border-red-300 bg-red-100 px-1.5 py-1 text-[11px] leading-4 text-red-900";
   const sizes = new Map();
   for (const { url, bytes } of links) {
     if (!sizes.has(url) || bytes > 0) sizes.set(url, bytes);
@@ -161,26 +162,36 @@ function DownloadGroup({ title, region, links, light }) {
   const knownSizes = [...sizes.values()].filter(bytes => Number.isFinite(bytes) && bytes > 0);
   const total = knownSizes.reduce((sum, bytes) => sum + bytes, 0);
 
+  return {
+    action: (
+      <CopyDownloadLinks text={[...sizes.keys()].join("\n")} label="کپی همه لینک‌ها"
+        accessibleLabel={accessibleLabel}
+        className={dlc ? dlcBadge + " inline-flex items-center gap-1 hover:bg-red-200 [&>svg]:h-3 [&>svg]:w-3"
+          : "inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-1.5 text-xs font-normal text-emerald-800 [&>svg]:shrink-0"} />
+    ),
+    totalSize: <span className={(dlc ? dlcBadge : grayBadge) + " inline-block"}>
+      {total > 0
+        ? <>{knownSizes.length === sizes.size ? "حجم کل" : "حجم لینک‌های دارای اندازه"}{" "}<bdi className="whitespace-nowrap">{sizeFormat.format(total / 1e9)} GB</bdi></>
+        : "حجم کل مشخص نیست"}
+    </span>,
+  };
+}
+
+function DownloadGroup({ title, region, links, light }) {
+  const { version, gameCode } = links[0];
+  const sharedVersion = version && links.every(link => link.version === version) ? version : undefined;
+  const sharedGameCode = gameCode && links.every(link => link.gameCode === gameCode) ? gameCode : undefined;
   return (
     <DownloadCollapse collapsible={links.length > 1} compact className="min-w-0 rounded-[10px] border border-red-300 bg-white"
-      action={sizes.size > 1 && (
-        <CopyDownloadLinks text={[...sizes.keys()].join("\n")} label="کپی همه لینک‌ها"
-          accessibleLabel={`کپی همه لینک‌های ${title || "دانلود"}، ${region}`}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-1.5 text-xs font-normal text-emerald-800 [&>svg]:shrink-0 md:whitespace-nowrap" />
-      )}
-      totalSize={sizes.size > 1 && <span className={grayBadge + " inline-block"}>
-        {total > 0
-          ? <>{knownSizes.length === sizes.size ? "حجم کل" : "حجم لینک‌های دارای اندازه"}{" "}<bdi className="whitespace-nowrap">{sizeFormat.format(total / 1e9)} GB</bdi></>
-          : "حجم کل مشخص نیست"}
-      </span>}
+      {...(links.length > 1 ? downloadSummary(links, `کپی همه لینک‌های ${title || "دانلود"}، ${region}`) : {})}
       title={
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5 md:flex-row md:flex-wrap md:items-center">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span className="flex min-w-0 flex-wrap items-center gap-1">
             <bdi className={grayBadge}>{region}</bdi>
             {title && <span className={badge + " bg-pink-200 font-normal text-pink-950"}>{title}</span>}
           </span>
           {(sharedVersion || sharedGameCode) && (
-            <span className="flex min-w-0 flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
+            <span className="flex min-w-0 flex-wrap items-center gap-1 break-words">
               {sharedVersion && <span className={grayBadge}>نسخه <bdi>{sharedVersion}</bdi></span>}
               {sharedGameCode && <span className={grayBadge}>شناسه بازی <bdi>{sharedGameCode}</bdi></span>}
             </span>
@@ -194,7 +205,7 @@ function DownloadGroup({ title, region, links, light }) {
   );
 }
 
-export default function GameDownloadBadges({ links, platforms = [], light = false, collapsible = false }) {
+export default function GameDownloadBadges({ links, platforms = [], light = false, collapsible = false, dlc = false }) {
   if (!links?.length) return null;
   if (!collapsible) return <DownloadList links={links} light={light} />;
 
@@ -204,8 +215,10 @@ export default function GameDownloadBadges({ links, platforms = [], light = fals
     const platform = platformKey(name) === "pc" ? "PC" : name?.toUpperCase() || "سایر پلتفرم‌ها";
     const region = link.region?.trim().toUpperCase() || "ریجن نامشخص";
     const kind = Object.hasOwn(kinds, link.kind) ? link.kind : "other";
-    if (!platformGroups.has(platform)) platformGroups.set(platform, { regions: new Map(), platformId: link.platform_id });
+    if (!platformGroups.has(platform)) platformGroups.set(platform, { regions: new Map(), links: [], platformId: link.platform_id });
     const group = platformGroups.get(platform);
+    group.links.push(link);
+    if (dlc) continue;
     group.platformId ||= link.platform_id;
     const { regions } = group;
     if (!regions.has(region)) regions.set(region, { groups: new Map(), count: 0 });
@@ -217,25 +230,32 @@ export default function GameDownloadBadges({ links, platforms = [], light = fals
   }
 
   return (
-    <section className="mt-6 grid gap-2 font-normal text-slate-900" aria-label="دانلود بازی">
-      <h3 className="text-base font-normal">دانلود بازی</h3>
-      {Array.from(platformGroups, ([platform, { regions, platformId }]) => (
-        <DownloadCollapse key={platform} collapsible title={<DownloadPlatformTitle name={platform} platformId={platformId} platforms={platforms} />}
-          className="rounded-[10px] border border-red-300 bg-red-50 hover:bg-rose-100 motion-safe:transition-colors">
-          <div className="grid gap-3 px-3 pb-3">
-            {Array.from(regions, ([region, { groups, count: regionCount }]) => regionCount === 1 ? (
-              <DownloadList key={region} links={groups.values().next().value} light={light} grouped singleRegion={region} />
-            ) : (
-              <div key={region} className="grid min-w-0 gap-2">
-                {["base", "latest", "dlc", "other"].filter(kind => groups.has(kind)).map(kind => (
-                  <DownloadGroup key={kind} region={region} links={groups.get(kind)} light={light}
-                    title={platform === "PS4" && kind === "latest" ? "آخرین آپدیت" : kinds[kind]} />
+    <section className={`grid min-w-0 gap-2 font-normal text-slate-900 ${dlc ? "px-2.5 pb-2.5" : "mt-6"}`}
+      aria-label={dlc ? "دانلود بستهٔ الحاقی" : "دانلود بازی"}>
+      {!dlc && <h3 className="text-base font-normal">دانلود بازی</h3>}
+      {Array.from(platformGroups, ([platform, { regions, platformId, links: platformLinks }]) => {
+        const summary = dlc && downloadSummary(platformLinks, `کپی همه لینک‌های ${platform}`, dlc);
+        return (
+            <DownloadCollapse key={platform} collapsible {...summary} title={dlc
+              ? <span className="sr-only">لینک‌های {platform}</span>
+              : <DownloadPlatformTitle name={platform} platformId={platformId} platforms={platforms} />}
+              className="rounded-[10px] border border-red-300 bg-red-50 hover:bg-rose-100 motion-safe:transition-colors">
+              <div className="grid gap-3 px-3 pb-3">
+                {dlc ? <DownloadList links={platformLinks} light={light} grouped dlc /> :
+                  Array.from(regions, ([region, { groups, count: regionCount }]) => regionCount === 1 ? (
+                  <DownloadList key={region} links={groups.values().next().value} light={light} grouped singleRegion={region} />
+                ) : (
+                  <div key={region} className="grid min-w-0 gap-2">
+                    {["base", "latest", "dlc", "other"].filter(kind => groups.has(kind)).map(kind => (
+                      <DownloadGroup key={kind} region={region} links={groups.get(kind)} light={light}
+                        title={platform === "PS4" && kind === "latest" ? "آخرین آپدیت" : kinds[kind]} />
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
-          </div>
-        </DownloadCollapse>
-      ))}
+            </DownloadCollapse>
+        );
+      })}
     </section>
   );
 }

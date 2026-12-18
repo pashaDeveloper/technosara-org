@@ -12,6 +12,7 @@ import DeleteModal from '../../components/shared/modal/DeleteModal';
 import Edit from '../../components/icons/Edit';
 import { useGetGamesQuery, useDeleteGameMutation, useGetGameCapabilityOptionsQuery, useGetGamePlatformOptionsQuery, useUpdateGamePublicationStatusMutation } from '../../services/games/gameApi';
 import { gameStatusFields, statuses } from './definitions';
+import StoryAssistant from './StoryAssistant';
 
 const publicationStatuses = [
   { value: 'published', label: 'فعال' },
@@ -106,7 +107,7 @@ export default function GameList() {
     } catch (error) { toast.error(error.data?.description || error.data?.message || 'حذف بازی ناموفق بود.'); }
   }
   return <ControlPanel>
-    <h1 className="mb-5 text-xl font-semibold">بازی‌ها</h1>
+    <StoryAssistant />
     <div className="flex flex-wrap items-center gap-3">
       <PlatformInput aria-label="جست‌وجوی بازی" placeholder="جست‌وجوی عنوان بازی…" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="وضعیت عرضهٔ بازی" className="rounded-xl border-slate-200 dark:bg-slate-800" value={status} onChange={event => { const next = new URLSearchParams(params); next.set('page', '1'); event.target.value ? next.set('status', event.target.value) : next.delete('status'); setParams(next); }}>

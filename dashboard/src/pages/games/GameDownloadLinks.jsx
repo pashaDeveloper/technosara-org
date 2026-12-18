@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { nabApi } from '../../services/nab';
-import { capabilityPlatform } from './capabilitySourceUtils';
 import DownloadBadges from './DownloadBadges';
 import XboxDownloads from './XboxDownloads';
+import { xboxEditions, consoleLinks } from './downloadUtils.js';
 import DownloadChoices from './DownloadChoices';
 import { toast } from 'react-hot-toast';
 
@@ -52,13 +52,8 @@ export default function GameDownloadLinks({ value, onChange, selectedIds, platfo
   const xboxSearch = api.useXboxDownloadTitlesQuery(ready && (xboxQuery || inputId)
     ? { title: xboxQuery || undefined, productId: inputId } : skipToken);
   const foundXbox = xboxSearch.currentData?.data || [];
-  const hasBundleItems = foundXbox.some(item => item.bundleId === inputId && item.bundleId);
-  const xboxCandidates = foundXbox.filter(item => !hasBundleItems || item.id !== inputId);
-  if (inputId && !hasBundleItems && !xboxCandidates.some(item => item.id === inputId)) {
-    xboxCandidates.unshift({ id: inputId, title: name });
-  }
+  const { candidates: xboxCandidates, ids: defaultXboxIds } = xboxEditions(foundXbox, inputId, xboxQuery || name);
   const selectionKey = JSON.stringify([name, inputId, xboxQuery]);
-  const defaultXboxIds = inputId && !hasBundleItems ? [inputId] : xboxCandidates.length === 1 ? [xboxCandidates[0].id] : [];
   const xboxIds = (xboxSelection?.key === selectionKey ? xboxSelection.ids : defaultXboxIds)
     .filter(id => xboxCandidates.some(item => item.id === id));
   const xbox = api.useXboxPackageDownloadsQuery(ready && !xboxSearch.isFetching && xboxIds.length
@@ -82,15 +77,7 @@ export default function GameDownloadLinks({ value, onChange, selectedIds, platfo
     }
   }, [soleEdition, psxhubTitle, sonySearchTitle, onPsxhubTitleChange]);
   const pending = xbox.isFetching || xboxSearch.isFetching || sony.isFetching;
-  const candidates = ready ? [
-    ...xboxRows.map(row => rows.find(item => item.provider === 'skydevil' && xboxLinkKey(item) === xboxLinkKey(row))
-      || { platform: row.platform, url: row.url, bytes: row.size,
-        region: row.market, filename: row.filename, provider: 'skydevil', gameCode: row.productId }),
-    ...results.map(row => {
-      const platform = choices.find(item => capabilityPlatform(item) === row.platform.toLowerCase());
-      return { ...row, platform_id: platform?._id };
-    }),
-  ] : [];
+  const candidates = ready ? consoleLinks(xboxRows, results, choices, rows) : [];
   const linkKey = row => JSON.stringify([row.platform.toLowerCase(), row.region || '', row.url]);
   const savedKeys = new Set((savedLinks || []).map(linkKey));
   const isSaved = row => savedKeys.has(linkKey(row));
@@ -139,7 +126,7 @@ export default function GameDownloadLinks({ value, onChange, selectedIds, platfo
     try {
       await saveDownloads(merged);
       onChange(JSON.stringify(merged));
-      toast.success('لینک‌های دانلود ثبت شدند.');
+      toast.success(`لینک‌های ثبت‌شده از Xbox: ${xboxRows.length}، از PlayStation: ${results.length}`);
     } catch (failure) {
       toast.error(failure.message || 'ثبت لینک‌ها انجام نشد.');
     } finally {
@@ -203,6 +190,9 @@ export default function GameDownloadLinks({ value, onChange, selectedIds, platfo
         </li>;
       })}
     </ul></details>}
+    {!pending && xboxCandidates.length > 0 && !xboxIds.length && <p role="status">
+      برای ثبت لینک‌های Xbox یک نسخه را انتخاب کنید.
+    </p>}
     <button type="button" disabled={!ready || pending || !candidates.length || merged.length > 1000 || allSaved || (!saveDownloads && allAdded)}
       onClick={registerLinks}
       className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-50">

@@ -23,7 +23,7 @@ import Discount from "../icons/Discount";
 import SoldOut from "../icons/SoldOut";
 import Arrival from "../icons/Arrival";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import CardLink from "@/components/shared/CardLink";
 import {
   useAddToFavoriteMutation,
   useRemoveFromFavoriteMutation,
@@ -34,7 +34,6 @@ import Spinner from "./Spinner";
 import GuestFavorite from "./GuestFavorite";
 
 const Card = ({ index, product, ...rest }) => {
-  const router = useRouter();
   const user = useSelector((state) => state?.auth?.user);
 
   // check if product._id match with favorites array of object's product._id
@@ -45,7 +44,7 @@ const Card = ({ index, product, ...rest }) => {
   return (
     <div
       {...rest}
-      className="min-w-0 flex-shrink-0 flex flex-row items-center gap-3 p-2 md:flex-col md:items-stretch md:gap-x-0 md:gap-y-6 md:p-0 group border hover:border-gray-400 transition-colors rounded-lg"
+      className="relative isolate [&_button]:z-10 min-w-0 flex-shrink-0 flex flex-row items-center gap-3 p-2 md:flex-col md:items-stretch md:gap-x-0 md:gap-y-6 md:p-0 group border hover:border-gray-400 transition-colors rounded-lg"
     >
       <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-md bg-white md:w-full">
         <Image
@@ -90,18 +89,8 @@ const Card = ({ index, product, ...rest }) => {
         )}
       </div>
       <article className="flex min-w-0 flex-1 flex-col py-1 md:py-0 md:gap-y-3.5 md:px-4 md:h-full">
-        <div
-          className="flex min-w-0 flex-col gap-y-2 cursor-pointer md:gap-y-4 md:h-full"
-          onClick={() =>
-            router.push(
-              `/product?product_id=${
-                product?._id
-              }&product_title=${product?.title
-                .replace(/ /g, "-")
-                .toLowerCase()}}`
-            )
-          }
-        >
+        <CardLink href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`}
+          className="flex min-w-0 flex-col gap-y-2 cursor-pointer after:absolute after:inset-0 md:gap-y-4 md:h-full">
           <h2 className="truncate text-sm md:text-base">{product?.title}</h2>
           <p title={product?.summary} className="line-clamp-1 text-xs leading-5 text-gray-500">{product?.summary}</p>
           <div className="flex flex-row flex-wrap gap-2 items-end justify-between mt-auto">
@@ -112,7 +101,7 @@ const Card = ({ index, product, ...rest }) => {
             </span>
             <StarRating reviews={product?.reviews} />
           </div>
-        </div>
+        </CardLink>
       </article>
       <div className="hidden md:block"></div>
     </div>

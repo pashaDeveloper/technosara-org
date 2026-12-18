@@ -3,6 +3,7 @@ const storage = require('../utils/imageUpload');
 const remote = require('./remoteImage.service');
 const { download: downloadWikiImage } = require('./gameMissionImages.service');
 const { fandomImage, gameWikis } = require('../utils/gameCharacterImageSources');
+const { roster, nameKey, rosterSource } = require('./gameRoster.service');
 const entityId = /^Q[1-9]\d*$/;
 const protagonist = 'Q215972';
 const gtaGames = new Map([
@@ -49,13 +50,33 @@ const commonsPath = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
 const imageUrl = name => commonsPath + encodeURIComponent(name);
 const originalUrl = value => /^https:\/\/(?:upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)|gta\.wiki\/images\/(?!thumb\/))/i.test(value || '') || Boolean(value && fandomImage(value));
 const supportedImage = /^image\/(?:jpeg|png|webp|gif|avif)$/i;
-async function lookup(title, request = fetch) {
-  const target = normalize(title);
-  const results = await wikidataCharacters(title, target, request).catch(error => {
-    if (target !== 'grand theft auto v') throw error;
-    return [];
-  });
-  if (results.length || target !== 'grand theft auto v') return results;
+async function lookup(title, request = fetch, { skipImages = false } = {}) {
+  const source = rosterSource(title);
+  const target = normalize(title.replace(/[™®©]/g, ''));
+  const [rosterResult, wikiResult] = await Promise.allSettled([
+    roster(title, request),
+    wikidataCharacters(title, target, request, skipImages || Boolean(source)),
+  ]);
+  const entries = rosterResult.value || [];
+  const results = wikiResult.value || [];
+  if (!entries.length && target !== 'grand theft auto v' && !results.length && (wikiResult.reason || rosterResult.reason)) {
+    throw wikiResult.reason || rosterResult.reason;
+  }
+  const byName = new Map(entries.map(row => [nameKey(row.name), row]));
+  for (const row of results) {
+    const match = byName.get(nameKey(row.name));
+    if (match?.imageUrl) row.imageUrl = match.imageUrl;
+    byName.delete(nameKey(row.name));
+  }
+  const combined = [...results, ...byName.values()];
+  const missing = skipImages ? [] : combined.filter(row => !row.imageUrl && row.entity);
+  for (let i = 0; i < missing.length; i += 5) {
+    await Promise.all(missing.slice(i, i + 5).map(async row => {
+      const options = await imageOptions(row.entity, title, request).catch(() => []);
+      if (options.length) row.imageUrl = options[0].url;
+    }));
+  }
+  if (combined.length || target !== 'grand theft auto v') return combined.map(({ entity, ...row }) => row);
   // The GTA Wiki character index confirms these playable protagonists.
   return [
     { id: 'Q15008050', name: 'Michael De Santa', role: 'protagonist' },
@@ -64,7 +85,7 @@ async function lookup(title, request = fetch) {
   ];
 }
 
-async function wikidataCharacters(title, target, request) {
+async function wikidataCharacters(title, target, request, deferImages) {
   const get = api(wikidata, request);
 
   const knownId = knownGames.get(target);
@@ -111,10 +132,10 @@ async function wikidataCharacters(title, target, request) {
         const name = label(character);
         if (!name) return null;
         if (linkedFromCharacters && !claims(character, 'P1441').some(claim => itemId(claim.mainsnak) === gameId)) return null;
-        const images = await imageOptions(character, title, request).catch(() => []);
+        const images = deferImages ? [] : await imageOptions(character, title, request).catch(() => []);
         const primary = images[0] || wikidataImages(character)[0];
         const description = character.descriptions?.en?.value;
-        return { id, name, role: roles.get(id), ...(description && { description }),
+        return { id, name, role: roles.get(id), ...(deferImages && { entity: character }), ...(description && { description }),
           ...(primary && { imageUrl: primary.url }) };
       }));
       result.push(...rows.filter(Boolean));
@@ -123,7 +144,8 @@ async function wikidataCharacters(title, target, request) {
   return result;
 }
 
-async function suggestions(id, title, request = fetch) {
+async function suggestions(id, title, request = fetch, name) {
+  if (/^(roster|manual)-/.test(id) && name) return imageOptions({ labels: { en: { value: name } } }, title, request);
   const { entities } = await api(wikidata, request)({ action: 'wbgetentities', ids: id, props: 'labels|claims|sitelinks', languages: 'en|mul', sitefilter: 'enwiki' });
   const entity = entities?.[id];
   if (!entity || entity.missing !== undefined) return [];
@@ -204,11 +226,10 @@ async function storeImages(gameId, characters) {
   if (!Array.isArray(characters)) return characters;
   let cloudinary;
   const saved = [];
-  for (const character of characters) {
+  async function store(character) {
     const source = character.imageUrl;
     if (!source?.startsWith(commonsPath) && !originalUrl(source)) {
-      saved.push(character);
-      continue;
+      return character;
     }
     try {
       let url = source;
@@ -225,10 +246,15 @@ async function storeImages(gameId, characters) {
       const hash = createHash('sha256').update(buffer).digest('hex');
       cloudinary ||= storage.createClients('cloudinary').cloudinary;
       const uploaded = await cloudinary.put(`games/characters/${gameId}/${character.id}/${hash}`, buffer, mimetype);
-      saved.push({ ...character, imageUrl: uploaded.url, imageSourceUrl: source });
+      return { ...character, imageUrl: uploaded.url, imageSourceUrl: source };
     } catch (cause) {
+      // Keep the source available for retry without discarding the rest of the roster.
+      if (fandomImage(source)) return character;
       throw Object.assign(new Error(`Could not store image for ${character.name}`, { cause }), { status: 502 });
     }
+  }
+  for (let i = 0; i < characters.length; i += 5) {
+    saved.push(...await Promise.all(characters.slice(i, i + 5).map(store)));
   }
   return saved;
 }

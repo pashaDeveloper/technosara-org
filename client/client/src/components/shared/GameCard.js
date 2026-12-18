@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import CardLink from "./CardLink";
 import StarRating from "./StarRating";
 import { gameUrl } from "@/libs/gameUrl";
 
@@ -20,6 +20,6 @@ export default function GameCard({ game, compact = false }) {
     </>
   );
   return game._id
-    ? <Link href={gameUrl(game)} className={className}>{content}</Link>
+    ? <CardLink href={gameUrl(game)} className={`relative ${className}`}>{content}</CardLink>
     : <div className={className}>{content}</div>;
 }

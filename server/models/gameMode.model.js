@@ -12,6 +12,10 @@ const schema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  name_fa: {
+    type: String,
+    trim: true
+  },
   name_en: {
     type: String,
     trim: true,

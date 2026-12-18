@@ -15,7 +15,7 @@ const api = nabApi.enhanceEndpoints({ addTagTypes: ['Catalog'] }).injectEndpoint
   importBaseTrophies: builder.mutation({ query: ({ id, ...body }) => ({ url: `/games/${id}/trophies/import`, method: 'POST', body }), invalidatesTags: ['Catalog'] }),
 }) });
 const { useTrophyServiceStatusQuery, useFindTrophyGamesMutation, usePreviewBaseTrophiesMutation, useImportBaseTrophiesMutation } = api;
-const message = error => error?.data?.description || (error?.data?.message !== 'Error' ? error?.data?.message : '') || 'دریافت تروفی‌ها ناموفق بود.';
+import { importMessage as message, notifyImport } from './importFeedback';
 function storeProviders(...values) {
   const providers = new Set();
   for (let rows of values) {
@@ -65,6 +65,13 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
   const version = useRef(0), requests = useRef(new Set());
   const sourceKey = JSON.stringify([officialStores, offers, apiStores]);
   const providersKey = JSON.stringify(status.data?.data?.providers || null);
+  useEffect(() => {
+    if (status.error) notifyImport('تروفی', message(status.error));
+  }, [status.error, status.fulfilledTimeStamp, status.isFetching]);
+  function reportFailure(text) {
+    setErrors(previous => [...new Set([...previous, text])]);
+    notifyImport('تروفی', text);
+  }
   async function persistList(list, current) {
     if (!gameId || !list.total || current !== version.current) return;
     const request = importTrophies({ id: gameId, provider: list.provider, manual: list.manual, ppid: list.ppid, product_id: list.product_id, platform: list.platform, region: list.region, console_api_stores: apiStores });
@@ -95,7 +102,7 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
     const timer = setTimeout(async () => {
       try {
         if (!available.size && !providers.psn) {
-          if (current === version.current) setErrors(['برای دریافت تروفی، لینک رسمی نسخهٔ بازی در PlayStation Store یا Xbox را در بخش فروشگاه‌ها وارد کنید.']);
+          if (current === version.current) reportFailure('برای دریافت تروفی، لینک رسمی نسخهٔ بازی در PlayStation Store یا Xbox را در بخش فروشگاه‌ها وارد کنید.');
           return;
         }
         for (const provider of ['openxbl', ...(providers.psn ? ['psn'] : ['platprices'])]) {
@@ -123,12 +130,12 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
                   await persistList(list, current);
                 }
               } catch (error) {
-                if (current === version.current) setErrors(previous => [...previous, choice.title + ': ' + message(error)]);
+                if (current === version.current) reportFailure(choice.title + ': ' + message(error));
                 if (Number(error.status) === 401) throw error;
               }
             }
           } catch (error) {
-            if (current === version.current) setErrors(previous => [...previous, provider + ': ' + message(error)]);
+            if (current === version.current) reportFailure(provider + ': ' + message(error));
           }
         }
       } finally { if (current === version.current) setBusy(false); }
@@ -149,7 +156,9 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
       setSaved(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !keys.has(key))));
       setErrors(previous => previous.filter(error => !error.startsWith('psn:') && !error.startsWith('برای دریافت تروفی،')));
       for (const list of incoming) await persistList(list, current);
-    } catch (error) { if (current === version.current) setManualError(message(error)); }
+    } catch (error) {
+      if (current === version.current) { setManualError(message(error)); notifyImport('تروفی', message(error)); }
+    }
     finally { requests.current.delete(request); if (current === version.current) setBusy(false); }
   }
   useEffect(() => {
@@ -165,11 +174,15 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
         if (!list.total || listComplete(list) || (onlyKey && list.key !== onlyKey)) continue;
         setImporting(previous => ({ ...previous, [list.key]: true }));
         try {
-          const response = await importTrophies({ id, provider: list.provider, manual: list.manual, ppid: list.ppid, product_id: list.product_id, platform: list.platform, region: list.region }).unwrap();
+          const response = await importTrophies({ id, provider: list.provider, manual: list.manual, ppid: list.ppid, product_id: list.product_id, platform: list.platform, region: list.region, console_api_stores: apiStores }).unwrap();
           count += response.data.saved;
           setSaved(previous => ({ ...previous, [list.key]: true }));
           setErrors(previous => previous.filter(error => !error.startsWith(list.game.title + ': ')));
-        } catch (error) { failed++; setFailedLists(previous => ({ ...previous, [list.key]: true })); setErrors(previous => [...new Set([...previous, list.game.title + ': ' + message(error)])]); }
+        } catch (error) {
+          failed++;
+          setFailedLists(previous => ({ ...previous, [list.key]: true }));
+          reportFailure(list.game.title + ': ' + message(error));
+        }
         finally { setImporting(previous => ({ ...previous, [list.key]: false })); }
       }
       return { saved: count, failed };
@@ -198,7 +211,7 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
     {busy && <p role="status" className="text-sm text-slate-500">در حال دریافت خودکار نسخه‌ها و تروفی‌ها…</p>}
     {!lists.length && <GameSectionSkeleton kind="trophies" label="تروفی‌ها و اچیومنت‌ها: هنوز اطلاعاتی نمایش داده نشده است" />}
     {!busy && !lists.length && !errors.length && <p role="status" className="text-sm text-slate-500">نسخهٔ قابل‌تطبیقی دریافت نشد؛ لینک رسمی بازی و تنظیمات سرویس‌ها را بررسی کنید.</p>}
-    {status.error && <p role="alert" className="text-sm text-red-600">بررسی سرویس تروفی ناموفق بود.</p>}
+    {status.error && <p role="alert" className="text-sm text-red-600">{message(status.error)}</p>}
     <div role="tablist" aria-label="پلتفرم تروفی‌ها" dir="ltr" className="mx-auto flex w-full max-w-3xl justify-center gap-2 sm:gap-3">
       {trophyPlatforms.map(([platform, label, Icon], index) => {
         const selected = activePlatform === platform;

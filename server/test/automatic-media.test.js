@@ -44,6 +44,26 @@ test('DLC cover and every screenshot upload automatically in named DLC folders',
   doc.description = 'Manual editorial description';
   await service.enrich(doc, { title: 'Cyberpunk 2077' }, 'dlc'); assert.equal(calls.length, 2); assert.equal(doc.description, 'Manual editorial description');
 });
+test('DLC retains original text when translation repeats a name or fails', async t => {
+  const { completion } = require('../services/importCompletion');
+  const title = 'UFC® 6 - Fighter Pass: UFC Legends';
+  t.mock.method(translation, 'translatePersian', async text => {
+    if (text === title) return { translation: text };
+    throw new Error('Translator unavailable');
+  });
+  const doc = document({ title, description: 'Original fighter pass description' });
+  await service.enrich(doc, {}, 'dlc');
+  assert.equal(doc.title_en, title);
+  assert.equal(doc.description, 'Original fighter pass description');
+  assert.ok(!doc.title_fa && !doc.description_fa);
+  assert.deepEqual(doc.import_errors, []);
+  assert.deepEqual(completion(doc, 'dlc'), { registered: true, translated: false, uploaded: true, complete: true });
+  doc.import_errors = ['translation:title'];
+  assert.equal(completion(doc, 'dlc').complete, true);
+  doc.import_errors.push('image');
+  assert.equal(completion(doc, 'dlc').complete, false);
+});
+
 test('translation failure preserves English and successful cloud images for retry', async t => {
   const { calls } = await fixtures(t);
   t.mock.method(translation, 'translatePersian', async () => { throw new Error('Translator unavailable'); });
@@ -53,6 +73,22 @@ test('translation failure preserves English and successful cloud images for retr
   assert.match(doc.icon_url, /fixture.arvanstorage.ir/);
   translation.translatePersian.mock.mockImplementation(async () => ({ translation: 'فارسی' }));
   await service.enrich(doc, { title: 'Game' }, 'trophy'); assert.equal(calls.length, 1); assert.equal(doc.description_fa, 'فارسی'); assert.deepEqual(doc.import_errors, []);
+});
+test('retry keeps the literal Tekken trophy name without calling translation', async t => {
+  const translate = t.mock.method(translation, 'translatePersian', async () => { throw Error('unexpected translation'); });
+  const doc = document({ name: '...', name_en: '...', name_fa: '', import_errors: ['translation:name'] });
+  await service.enrich(doc, { title: 'TEKKEN 8' }, 'trophy');
+  assert.equal(translate.mock.callCount(), 0);
+  assert.equal(doc.name_fa, '...');
+  assert.deepEqual(doc.import_errors, []);
+  assert.equal(require('../services/importCompletion').completion(doc, 'trophy').complete, true);
+});
+test('import explains untranslated names and failed icon downloads without losing retry codes', async t => {
+  t.mock.method(translation, 'translatePersian', async text => ({ translation: text }));
+  t.mock.method(remote, 'download', async () => { throw Object.assign(new Error('HTTP 403'), { status: 400 }); });
+  const doc = document({ name: 'ABACABB', icon_url: 'https://example.com/icon.png' });
+  await assert.rejects(service.enrich(doc, { title: 'Game' }, 'trophy'), { status: 502, message: /ترجمهٔ نام تروفی.*حروف فارسی.*تصویر تروفی.*HTTP 403/ });
+  assert.deepEqual(doc.import_errors, ['translation:name', 'image']);
 });
 test('database failure removes new cloud copies without dropping original URL', async t => {
   const { files } = await fixtures(t);

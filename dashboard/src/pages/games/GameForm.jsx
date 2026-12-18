@@ -1,9 +1,11 @@
 import GameMissions from './GameMissions';
 import GameProtagonists from './GameProtagonists';
 import GameDownloadLinks from './GameDownloadLinks';
+import StoryAssistant from './StoryAssistant';
+import { mergeStoryRows } from './storySearch';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FiX } from 'react-icons/fi';
+import { FiUpload, FiX } from 'react-icons/fi';
 import { Controller, useForm } from 'react-hook-form';
 import Dropdown from '../../components/shared/select/Dropdown';
 import ListTextField from '../../components/shared/ListTextField';
@@ -112,7 +114,7 @@ export default function GameForm({ record, isLoading, onSubmit }) {
   const capabilityOptions = useGetGameCapabilityOptionsQuery();
   const series = useGetGameSeriesOptionsQuery();
   const media = useGetGameMediaOptionsQuery();
-  const themes = useGetGameThemeOptionsQuery();
+  const themes = useGetGameThemeOptionsQuery(undefined, { refetchOnMountOrArgChange: true });
   const platforms = useGetGamePlatformOptionsQuery();
   const tags = useGetGameTagOptionsQuery();
   const [localizeGameTags] = useLocalizeGameTagsMutation();
@@ -209,6 +211,24 @@ export default function GameForm({ record, isLoading, onSubmit }) {
     theme_ids: providerSource.themes, platform_ids: providerSource.platforms, tags: providerSource.tags,
   } : {};
   const [coverUploading, setCoverUploading] = useState(false);
+  const mainImages = useRef({});
+  const [uploadingMainImages, setUploadingMainImages] = useState(false);
+  async function uploadMainImages() {
+    if (busy) return;
+    if (!getValues('title')?.trim()) return toast.error('ابتدا نام بازی را وارد کنید.');
+    setUploadingMainImages(true);
+    try {
+      const results = await Promise.allSettled(Object.values(mainImages.current)
+        .filter(Boolean).map(asset => asset.upload({ silent: true })));
+      const failed = results.filter(result => result.status === 'rejected').length;
+      const uploaded = results.filter(result => result.status === 'fulfilled' && result.value).length;
+      if (failed) toast.error(`آپلود ${failed.toLocaleString('fa-IR')} تصویر ناموفق بود. خطای هر تصویر زیر آن نمایش داده شده است.`);
+      else if (uploaded) toast.success(`${uploaded.toLocaleString('fa-IR')} تصویر آپلود شد.`);
+      else toast('تصویر جدیدی برای آپلود وجود ندارد.');
+    } finally {
+      setUploadingMainImages(false);
+    }
+  }
   const pendingUploads = useRef(new Set());
   const [pendingBanner, setPendingBanner] = useState('');
   function pendingUpload(key, pending) { if (pending) pendingUploads.current.add(key); else pendingUploads.current.delete(key); }
@@ -218,8 +238,8 @@ export default function GameForm({ record, isLoading, onSubmit }) {
   const dlcImport = useRef(null);
   const trophies = useRef(null);
   const [trophyBusy, setTrophyBusy] = useState(false);
-  const persistence = useGamePersistence({ storedGame, values: watch(), getValues, setValue, ready: !isLoading && !lookup.loadingDetails && !translating && !coverUploading && !creatingDeveloper && (!storedGame?.id || Number(watch('id')) === Number(storedGame.id)) });
-  const busy = isLoading || persistence.recovering || translating || lookup.loadingDetails || coverUploading || capabilityLoading || storageLoading || creatingDeveloper || Boolean(resettingText);
+  const persistence = useGamePersistence({ storedGame, values: watch(), getValues, setValue, ready: !isLoading && !lookup.loadingDetails && !translating && !coverUploading && !uploadingMainImages && !creatingDeveloper && (!storedGame?.id || Number(watch('id')) === Number(storedGame.id)) });
+  const busy = uploadingMainImages || isLoading || persistence.recovering || translating || lookup.loadingDetails || coverUploading || capabilityLoading || storageLoading || creatingDeveloper || Boolean(resettingText);
   const recoveredCompanies = useRef(false);
   useEffect(() => {
     if (persistence.recovering) recoveredCompanies.current = true;
@@ -285,6 +305,9 @@ export default function GameForm({ record, isLoading, onSubmit }) {
   function savedStoreId(provider, field) {
     return watch(field) || storeProductId(provider, officialProductUrl(provider));
   }
+  const xboxCoverId = String(watch('xbox_product_id') || '').trim().toUpperCase();
+  const xboxCoverUrl = selectedXboxUrl || officialProductUrl('xbox') ||
+    (/^[A-Z0-9]{12}$/.test(xboxCoverId) ? `https://www.xbox.com/en-US/games/store/${xboxCoverId}` : '');
   function applyStoreGame(game, enteredId) {
     const options = { shouldDirty: true, shouldValidate: true };
     const idField = game.provider === 'sony' ? 'playstation_product_id' : 'xbox_product_id';
@@ -299,9 +322,9 @@ export default function GameForm({ record, isLoading, onSubmit }) {
   }
   function renderField(field) {
     if (field.type === 'switch') return <Controller key={field.key} name={field.key} control={control} render={({ field: input }) => <StatusSwitch id={`game-${field.key}`} name={input.name} label={field.label} tone="light" className="!bg-transparent hover:!bg-transparent" checked={Boolean(input.value)} disabled={busy} onChange={event => input.onChange(event.target.checked)} />} />;
-    if (field.key === 'detail_poster') return <Controller name="detail_poster" control={control} render={({ field: input }) => <MainCoverPicker key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pending => pendingUpload(field.key, pending)} gameTitle={watch('title')} compact label="کاور عمودی جزئیات بازی" fieldName="detail_poster" value={input.value} disabled={busy} onUploading={setCoverUploading} onChange={input.onChange} sourcePicker={<StoreCoverPicker selectedXboxUrl={selectedXboxUrl} onEditionSelect={selectStoreEdition} kind="portrait" compact auto={autoFetch && !persistence.recovering && !input.value} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} disabled={isLoading || lookup.loadingDetails || coverUploading} onSelect={value => setValue('detail_poster', value, { shouldDirty: true, shouldValidate: true })} />} />} />;
-    if (field.key === 'detail_banner') return <Controller name="detail_banner" control={control} render={({ field: input }) => <MainCoverPicker key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={(pending, url) => { pendingUpload(field.key, pending); setPendingBanner(pending ? url : ''); }} gameTitle={watch('title')} label={field.label} fieldName="detail_banner" mirrored={watch("detail_banner_mirrored")} onToggleMirror={() => setValue("detail_banner_mirrored", !getValues("detail_banner_mirrored"), { shouldDirty: true })} value={input.value} disabled={busy} onUploading={setCoverUploading} onChange={input.onChange} sourcePicker={stageSource => <StoreCoverPicker selectedXboxUrl={selectedXboxUrl} onEditionSelect={selectStoreEdition} kind="detail" compact auto={autoFetch && !persistence.recovering && !input.value} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} disabled={busy} onSelect={stageSource} />} />} />;
-    if (field.key === 'image') return <Controller name="image" control={control} render={({ field: input }) => <MainCoverPicker key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pending => pendingUpload(field.key, pending)} gameTitle={watch('title')}
+    if (field.key === 'detail_poster') return <Controller name="detail_poster" control={control} render={({ field: input }) => <MainCoverPicker assetRef={asset => { mainImages.current[field.key] = asset; }} key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pending => pendingUpload(field.key, pending)} gameTitle={watch('title')} compact label="کاور عمودی جزئیات بازی" fieldName="detail_poster" value={input.value} disabled={busy} onUploading={setCoverUploading} onChange={input.onChange} sourcePicker={<StoreCoverPicker selectedXboxUrl={selectedXboxUrl} onEditionSelect={selectStoreEdition} kind="portrait" compact auto={autoFetch && !persistence.recovering && !input.value} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} disabled={isLoading || lookup.loadingDetails || coverUploading} onSelect={value => setValue('detail_poster', value, { shouldDirty: true, shouldValidate: true })} />} />} />;
+    if (field.key === 'detail_banner') return <Controller name="detail_banner" control={control} render={({ field: input }) => <MainCoverPicker assetRef={asset => { mainImages.current[field.key] = asset; }} key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={(pending, url) => { pendingUpload(field.key, pending); setPendingBanner(pending ? url : ''); }} gameTitle={watch('title')} label={field.label} fieldName="detail_banner" mirrored={watch("detail_banner_mirrored")} onToggleMirror={() => setValue("detail_banner_mirrored", !getValues("detail_banner_mirrored"), { shouldDirty: true })} value={input.value} disabled={busy} onUploading={setCoverUploading} onChange={input.onChange} sourcePicker={stageSource => <StoreCoverPicker selectedXboxUrl={selectedXboxUrl} onEditionSelect={selectStoreEdition} kind="detail" compact auto={autoFetch && !persistence.recovering && !input.value} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} disabled={busy} onSelect={stageSource} />} />} />;
+    if (field.key === 'image') return <Controller name="image" control={control} render={({ field: input }) => <MainCoverPicker assetRef={asset => { mainImages.current[field.key] = asset; }} key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pending => pendingUpload(field.key, pending)} gameTitle={watch('title')}
       value={input.value || (media.data?.data || []).find(item => item._id === watch('cover_media_id'))?.url} disabled={busy} onUploading={setCoverUploading}
       sourcePicker={<StoreCoverPicker selectedXboxUrl={selectedXboxUrl} onEditionSelect={selectStoreEdition} auto={autoFetch && !persistence.recovering && !input.value} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} disabled={busy} onSelect={url => { input.onChange(url); setValue('cover_media_id', '', { shouldDirty: true }); }} />}
       onChange={url => { input.onChange(url); setValue('cover_media_id', '', { shouldDirty: true }); }}
@@ -319,7 +342,7 @@ export default function GameForm({ record, isLoading, onSubmit }) {
           if (['offers','official_stores','twitch_videos'].includes(field.key)) return parsed.every(item => item && validUrl(item.url)) || 'لینک معتبر برای هر مورد وارد کنید.';
           return parsed.every(item => item && typeof item.name === 'string' && item.name.trim() && typeof item.value === 'string' && item.value.trim()) || 'نام و شناسهٔ هر مورد را وارد کنید.';
         } catch { return 'اطلاعات معتبر وارد کنید.'; }
-      } }} render={({ field: input, fieldState }) => <div><ProviderField key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pendingUpload} gameTitle={watch('title')} selectedXboxUrl={selectedXboxUrl || officialProductUrl('xbox')} disabled={busy} onBusyChange={setCoverUploading} stores={stores} platforms={platforms} name={field.key} label={field.label} value={input.value} onChange={input.onChange} />{fieldState.error && <p role="alert" className="text-sm text-red-500">{fieldState.error.message}</p>}</div>} />;
+      } }} render={({ field: input, fieldState }) => <div><ProviderField hasVideoThumbnail={field.key === 'screenshots' && /\/(gameplay|trailer)\/thumbnail-/.test(watch('video_source_keys'))} key={`${lookup.game?.id || savedId || "new"}-${field.key}`} onPendingChange={pendingUpload} gameTitle={watch('title')} selectedXboxUrl={selectedXboxUrl || officialProductUrl('xbox')} disabled={busy} onBusyChange={setCoverUploading} stores={stores} platforms={platforms} name={field.key} label={field.label} value={input.value} onChange={input.onChange} />{fieldState.error && <p role="alert" className="text-sm text-red-500">{fieldState.error.message}</p>}</div>} />;
     if (field.type === 'date') return <Controller key={field.key} name={field.key} control={control}
       rules={{ validate: value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Boolean(parseInputDate(value))) || 'تاریخ معتبر وارد کنید' }}
       render={({ field: input, fieldState }) => <GregorianDatePicker
@@ -382,6 +405,13 @@ export default function GameForm({ record, isLoading, onSubmit }) {
         if (Array.isArray(rows)) screenshots = rows;
       } catch {}
       const thumbnailImages = [...new Set([watch('detail_banner'), ...screenshots].filter(url => /^https?:\/\//i.test(url || '')))];
+      const removeScreenshot = original => {
+        if (!original) return;
+        const current = JSON.parse(getValues('screenshots') || '[]');
+        if (Array.isArray(current) && current.includes(original)) {
+          setValue('screenshots', JSON.stringify(current.filter(url => url !== original)), { shouldDirty: true, shouldValidate: true });
+        }
+      };
       const updateSourceKeys = rows => setValue('video_source_keys', JSON.stringify(rows), { shouldDirty: true });
       const changeSaved = urls => {
         setValue(key, urls[0] || '', { shouldDirty: true });
@@ -391,18 +421,20 @@ export default function GameForm({ record, isLoading, onSubmit }) {
         kind={key} title={watch('title')} gamebrainId={watch('id')} stores={resourceStores}
         offers={resourceOffers} disabled={busy} onBusyChange={setCoverUploading} saved={shown}
         otherSaved={otherSaved} sourceKeys={sourceKeys} thumbnailImages={thumbnailImages}
-        onThumbnailChange={(url, thumbnail) => {
+        onThumbnailChange={(url, thumbnail, original) => {
           const currentKeys = readSourceKeys();
           const source = currentKeys.find(row => row.url === url);
           updateSourceKeys([...currentKeys.filter(row => row.url !== url), { ...source, url, thumbnail }]);
+          removeScreenshot(original);
         }}
-        onSelect={(url, sourceKey, thumbnail, previousUrl) => {
+        onSelect={(url, sourceKey, thumbnail, previousUrl, original) => {
           const currentKeys = readSourceKeys();
           const current = visibleSaved();
           if (otherSaved.includes(url) || currentKeys.some(row => row.key === sourceKey && row.url !== previousUrl)) return;
           const next = previousUrl ? current.map(value => value === previousUrl ? url : value) : [...current, url];
           changeSaved([...new Set(next)]);
           updateSourceKeys([...currentKeys.filter(row => row.url !== previousUrl), { url, key: sourceKey, thumbnail }]);
+          removeScreenshot(original);
         }}
         onRemove={url => {
           changeSaved(visibleSaved().filter(value => value !== url));
@@ -523,9 +555,20 @@ export default function GameForm({ record, isLoading, onSubmit }) {
       <h1 className="mb-5 text-xl font-semibold">{record ? 'ویرایش بازی' : 'افزودن بازی'}</h1>
       {!record && savedId && <p role="status" className="mb-3 flex items-center gap-2 text-sm text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500" />اطلاعات ذخیره شده؛ تأیید نهایی همین بازی را ویرایش می‌کند.</p>}
     </header>
-    <div className="grid min-w-0 grid-cols-3 items-start gap-3">
-      {['image', 'detail_banner', 'detail_poster'].map(key => <div key={key} className="min-w-0">{renderField(definition.fields.find(field => field.key === key))}</div>)}
-    </div>
+    <section className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">تصاویر اصلی بازی</h2>
+        <SendButton type="button" icon={FiUpload} disabled={busy} onClick={uploadMainImages}
+          label={uploadingMainImages ? 'در حال آپلود تصاویر…' : 'آپلود همهٔ تصاویر'} />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-3 md:gap-3">
+        {['image', 'detail_banner', 'detail_poster'].map(key => (
+          <div key={key} className={`mx-auto w-full min-w-0 md:max-w-none ${key === 'detail_banner' ? 'max-w-64' : key === 'detail_poster' ? 'max-w-40' : 'max-w-48'}`}>
+            {renderField(definition.fields.find(field => field.key === key))}
+          </div>
+        ))}
+      </div>
+    </section>
     {translating && <p role="status">{"در حال ترجمه..."}</p>}
     {translationError && <p role="alert" className="text-red-500">{translationError}</p>}
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-8">
@@ -537,13 +580,13 @@ export default function GameForm({ record, isLoading, onSubmit }) {
           const fullWidth = ['textarea', 'json', 'list'].includes(field.type) || ['official_website', 'cover_media_id', 'image'].includes(key);
           return <div key={key} className={`min-w-0 ${fullWidth ? 'sm:col-span-2' : ''}`}>{renderField(field)}</div>;
         })}</div>
-        {item.fields.includes('platform_ids') && <div className="mt-5"><Controller name="platform_covers" control={control} render={({ field: input }) => <PlatformCovers key={lookup.game?.id || savedId || "new"} onPendingChange={pendingUpload} value={input.value} onChange={input.onChange} selectedIds={watch('platform_ids') || []} platforms={platforms} media={media} disabled={busy} onUploading={setCoverUploading} title={watch('title')} xboxUrl={selectedXboxUrl || officialProductUrl('xbox')} exactXbox={Boolean(selectedXboxUrl)} />} /><Controller name="storage_sizes" control={control} render={({ field: input }) => <GameStorage downloads={watch('download_links')} requirements={watch('pc_requirements')} onRequirementsChange={value => setValue('pc_requirements', value, { shouldDirty: true })} autoFetch={autoFetch} ready={!isLoading && !persistence.recovering && !translating && !lookup.loadingDetails} onBusyChange={setStorageLoading} value={input.value} onChange={input.onChange} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} selectedIds={watch('platform_ids') || []} platforms={platforms} disabled={busy} />} />
+        {item.fields.includes('platform_ids') && <div className="mt-5"><Controller name="platform_covers" control={control} render={({ field: input }) => <PlatformCovers key={lookup.game?.id || savedId || "new"} onPendingChange={pendingUpload} value={input.value} onChange={input.onChange} selectedIds={watch('platform_ids') || []} platforms={platforms} media={media} disabled={busy} onUploading={setCoverUploading} title={watch('title')} xboxUrl={xboxCoverUrl} exactXbox={Boolean(selectedXboxUrl)} />} /><Controller name="storage_sizes" control={control} render={({ field: input }) => <GameStorage downloads={watch('download_links')} requirements={watch('pc_requirements')} onRequirementsChange={value => setValue('pc_requirements', value, { shouldDirty: true })} autoFetch={autoFetch} ready={!isLoading && !persistence.recovering && !translating && !lookup.loadingDetails} onBusyChange={setStorageLoading} value={input.value} onChange={input.onChange} title={watch('title')} officialStores={resourceStores} offers={resourceOffers} selectedIds={watch('platform_ids') || []} platforms={platforms} disabled={busy} />} />
           <div className="mt-4 space-y-3">
             <Controller name="download_links" control={control} render={({ field }) => (
               <GameDownloadLinks key={savedId || 'new'} title={watch('title')} value={field.value} onChange={field.onChange}
                 psxhubTitle={psxhubTitle} onPsxhubTitleChange={choosePsxhubTitle}
                 savedLinks={persistence.savedDownloadLinks}
-                saveDownloads={savedId ? persistence.saveDownloads : undefined} productId={watch('xbox_product_id')} ready={!busy && !persistence.recovering}
+                saveDownloads={savedId ? persistence.saveDownloads : undefined} productId={xboxCoverId || xboxCoverUrl} ready={!busy && !persistence.recovering}
                 selectedIds={watch('platform_ids') || []} platforms={platforms.data?.data || []} />
             )} />
           </div>
@@ -563,6 +606,16 @@ export default function GameForm({ record, isLoading, onSubmit }) {
       storedItems={storedDlc} ref={dlcImport} key={'dlc:' + (savedId || 'new')} gameId={savedId} title={watch('title')} psxhubTitle={psxhubTitle} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setDlcBusy} disabled={isLoading || lookup.loadingDetails || coverUploading} />
     <GameTrophies onPreviewChange={setPreviewTrophies} autoFetch={autoFetch && !persistence.recovering && (!storedResources.trophies?.length || resourceSourceSelected)} storedLists={storedResources.trophies || []} ref={trophies} gameId={savedId} title={watch('title')} apiStores={apiStores} officialStores={resourceStores} offers={resourceOffers} onBusyChange={setTrophyBusy} disabled={busy} />
     <div className="space-y-2">
+    <StoryAssistant key={JSON.stringify([savedId, aliasTitle, storySearchTitle])}
+      disabled={busy || persistence.recovering}
+      game={{ title: storySearchTitle.trim() || aliasTitle, alternate_titles: storySearchTitle.trim() ? [] : watch('alternate_titles'),
+        description: storySearchTitle.trim() ? undefined : currentSource.current?.description || watch('description'),
+        missionSource: watch('missionSource'), missions: watch('missions') || [], protagonists: watch('protagonists') || [] }}
+      onImport={(section, rows, source) => {
+        const existing = getValues(section) || [];
+        if (section === 'missions' && !existing.length) setValue('missionSource', source, { shouldDirty: true });
+        setValue(section, mergeStoryRows(section, existing, rows), { shouldDirty: true });
+      }} />
     <GameMissions key={"missions:" + (savedId || "new")} gameId={savedId} title={aliasTitle} searchTitle={storySearchTitle}
       onSearchTitleChange={value => setStorySearch({ gameTitle: aliasTitle, value })} value={watch('missions')} disabled={busy || persistence.recovering}
       alternateTitles={watch('alternate_titles')} missionSource={watch('missionSource')} onImport={(missions, missionSource) => {

@@ -17,6 +17,7 @@ const tier = new Schema({
   sound_card: text(),
   notes: text(),
   additional_notes: text(),
+  additional_notes_fa: text(),
   other: { type: [new Schema({ label: text(), value: text() }, { _id: false })], default: undefined },
 }, { _id: false });
 

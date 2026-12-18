@@ -290,4 +290,4 @@ async function resolveDescription({ provider, url, title, product_id }, fetcher 
   if (provider === 'sony' && sonyContentId.test(key)) return descriptions(provider, sonyProductLink(key.toUpperCase()), fetcher);
   return byTitle(provider, title, fetcher);
 }
-module.exports = { descriptions, byTitle, suggestTitles, resolveDescription, selectTitle, productUrl, parseXbox, parseSony, xboxTitleRows };
+module.exports = { descriptions, byTitle, suggestTitles, resolveDescription, selectTitle, productUrl, parseXbox, parseSony, xboxTitleRows, sonyTitleRows };

@@ -1,4 +1,5 @@
 import Auth from "./auth";
+import { CardNavigation } from "@/components/shared/CardLink";
 import Providers from "./providers";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
@@ -35,7 +36,7 @@ export default function RootLayout({ children }) {
     <html lang="fa" dir="rtl">
       <body>
         <Providers>
-          <Auth>{children}</Auth>
+          <CardNavigation><Auth>{children}</Auth></CardNavigation>
           <Toaster />
         </Providers>
       </body>

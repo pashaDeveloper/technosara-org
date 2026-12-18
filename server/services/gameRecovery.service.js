@@ -1,5 +1,5 @@
 const Game = require('../models/game.model');
-const { normalizePcRequirements } = require('../utils/pcRequirements');
+const { localizePcNotes } = require('./pcNotes.service');
 const fail = (message, status) => Object.assign(new Error(message), { status });
 async function missingCloudImage(value, fetcher = fetch) {
   let url;
@@ -21,7 +21,7 @@ async function recover(id, fetcher = fetch) {
   let record = await Game.findById(id).lean();
   if (!record) throw fail('Game not found', 404);
   const previousRequirements = record.pc_requirements;
-  const requirements = normalizePcRequirements(previousRequirements);
+  const requirements = await localizePcNotes(previousRequirements, fetcher);
   if (requirements !== previousRequirements) {
     await Game.collection.updateOne(
       { _id: record._id, pc_requirements: previousRequirements },
@@ -94,7 +94,8 @@ async function recover(id, fetcher = fetch) {
   }
   const originals = (source.screenshots || []).map(image).filter(Boolean);
   const filterScreenshots = require('../utils/gameScreenshots').filterScreenshots;
-  if (!record.screenshots?.length && originals.length) {
+  const hasVideoThumbnail = record.video_source_keys?.some(row => /\/(gameplay|trailer)\/thumbnail-/.test(row.thumbnail));
+  if (!record.screenshots?.length && originals.length && !hasVideoThumbnail) {
     const shots = await filterScreenshots(originals);
     if (shots.length) updates.screenshots = shots;
   }

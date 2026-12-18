@@ -5,6 +5,7 @@ import StarRating from "@/components/shared/StarRating";
 
 import Image from "next/image";
 import Link from "next/link";
+import CardLink from "../shared/CardLink";
 import { useEffect, useRef, useState } from "react";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
 import { TbDiscount2 } from "react-icons/tb";
@@ -79,7 +80,7 @@ export default function AmazingDeals() {
               <div className="mt-3 h-5 animate-pulse rounded bg-[var(--accent-dim)]" />
             </div>
           )) : items.map((product) => (
-            <Link key={product._id} href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`} className="group flex w-[148px] shrink-0 snap-start flex-col bg-white p-3 md:first:rounded-r-xl md:[&:nth-last-child(2)]:rounded-l-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] md:w-[180px] md:p-4">
+            <CardLink key={product._id} href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`} className="group relative flex w-[148px] shrink-0 snap-start flex-col bg-white p-3 md:first:rounded-r-xl md:[&:nth-last-child(2)]:rounded-l-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] md:w-[180px] md:p-4">
               <div className="relative mb-4 aspect-square w-full overflow-hidden rounded-md">
                 <Image src={product.thumbnail?.url || "/logo.png"} alt={product.title} fill unoptimized className="scale-105 object-cover transition-transform group-hover:scale-110" />
               </div>
@@ -90,7 +91,7 @@ export default function AmazingDeals() {
                 <span className="w-fit max-w-full truncate rounded-full bg-[var(--accent-dim)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-strong)]">{product.campaign?.title || "پیشنهاد ویژه"}</span>
                 <span className="whitespace-nowrap text-left text-xs font-bold text-slate-900 md:text-sm">{formatToman(product.price)}</span>
               </div>
-            </Link>
+            </CardLink>
           ))}
           <div aria-hidden="true" className="hidden shrink-0 md:block md:w-4" />
         </div>

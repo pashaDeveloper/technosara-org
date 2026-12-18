@@ -7,6 +7,7 @@ import { HiOutlineChevronLeft } from "react-icons/hi";
 import { FiChevronDown } from "react-icons/fi";
 import Main from "@/components/shared/layouts/Main";
 import GameCard from "@/components/shared/GameCard";
+import { CardProgress } from "@/components/shared/CardLink";
 import HorizontalScroll from "@/components/shared/HorizontalScroll";
 import GameHero, { GameHeading } from "@/components/games/details/GameHero";
 import GameGallery from "@/components/games/details/GameGallery";
@@ -18,6 +19,7 @@ import ProgressiveGameImage from "@/components/games/details/ProgressiveGameImag
 import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import { gameUrl } from "@/libs/gameUrl";
+import GameDetailSkeleton from "./GameDetailSkeleton";
 import "./game-detail.css";
 
 const characterRoles = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
@@ -27,6 +29,12 @@ function storyImagePreview(src) {
   return upload.test(src) ? src.replace(upload, '$&c_limit,w_64,q_auto:low,e_blur:220/') : undefined;
 }
 
+function characterImageUrl(src) {
+  if (!/^https:\/\/(?:static\.wikia\.nocookie\.net|www\.thesmackdownhotel\.com)\//.test(src)) return src;
+  return (process.env.NEXT_PUBLIC_BASE_URL || '/api').replace(/\/$/, '') +
+    '/games/missions/source/image?url=' + encodeURIComponent(src);
+}
+
 function missionImageUrl(value) {
   if (typeof value !== 'string') return '';
   if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead|witcher)\/images\//.test(value)) {
@@ -34,6 +42,7 @@ function missionImageUrl(value) {
       '/games/missions/source/image?url=' + encodeURIComponent(value);
   }
   return /^https:\/\/www\.powerpyx\.com\/wp-content\/uploads\//.test(value) ||
+    /^https:\/\/www\.gamepressure\.com\/[a-z0-9-]+\/gfx\/word\//.test(value) ||
     /^https:\/\/gta\.wiki\/images\//.test(value) ||
     /^https:\/\/outlawdb\.com\/i\/1920\/img\/rdr2\/mission\/[a-z0-9-]+\/1\.webp$/.test(value) ||
     /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(value) ? value : '';
@@ -139,34 +148,6 @@ function MobileGameInfo({ game }) {
   );
 }
 
-function GameDetailSkeleton({ loading }) {
-  return (
-    <main className="game-detail" aria-busy={loading} aria-label="جزئیات بازی" dir="rtl">
-      <div className="edge-game-body" aria-hidden="true">
-        <div className="edge-hero-art edge-loading-block" />
-        <div className="edge-heading edge-heading-with-poster">
-          <div className="edge-heading-copy">
-            <div className="edge-breadcrumb edge-loading-block h-7 w-36" />
-            <div className="edge-heading-info grid w-full max-w-sm gap-3 py-3">
-              <div className="edge-loading-block h-10 w-full rounded-lg" />
-              <div className="edge-loading-block h-5 w-2/3 rounded" />
-            </div>
-          </div>
-          <div className="edge-detail-poster edge-loading-block" />
-        </div>
-        <div className="edge-slideshow">
-          {[0, 1, 2].map((index) => <div key={index} className="edge-slide edge-loading-block" />)}
-        </div>
-        <div className="grid gap-3 py-6">
-          <div className="edge-loading-block h-8 w-1/3 rounded" />
-          <div className="edge-loading-block h-4 w-full rounded" />
-          <div className="edge-loading-block h-4 w-3/4 rounded" />
-        </div>
-      </div>
-    </main>
-  );
-}
-
 export default function GameDetail() {
   const { id: routeId, slug: routeSlug } = useParams();
   const router = useRouter();
@@ -187,6 +168,7 @@ export default function GameDetail() {
 
   return (
     <Main>
+      {!game && isFetching && <CardProgress />}
       {game ? (
         <main key={id} className="game-detail" dir="rtl">
           <GameHero game={game}>
@@ -224,7 +206,7 @@ export default function GameDetail() {
                     <h2 className="mb-3 text-base font-semibold">شخصیت‌های بازی</h2>
                     <ul className="space-y-2">
                       {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5">
-                        {character.imageUrl && <ProgressiveGameImage src={character.imageUrl} preview={storyImagePreview(character.imageUrl)}
+                        {character.imageUrl && <ProgressiveGameImage src={characterImageUrl(character.imageUrl)} preview={storyImagePreview(character.imageUrl)}
                           alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-12 w-12 shrink-0 rounded-lg" />}
                         <div>
                           <bdi>{character.name}</bdi>

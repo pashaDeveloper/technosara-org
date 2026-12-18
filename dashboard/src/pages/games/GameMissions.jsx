@@ -117,7 +117,7 @@ function readGuideImage(html) {
 
 function displayMissionImage(url) {
   if (wikiImage.test(url || '')) return apiUrl('/games/missions/source/image?url=' + encodeURIComponent(url));
-  return guideImage.test(url || '') || /^https:\/\/gta\.wiki\/images\//.test(url || '') ||
+  return guideImage.test(url || '') || /^https:\/\/www\.gamepressure\.com\/[a-z0-9-]+\/gfx\/word\//.test(url || '') || /^https:\/\/gta\.wiki\/images\//.test(url || '') ||
     /^https:\/\/outlawdb\.com\/i\/1920\/img\/rdr2\/mission\/[a-z0-9-]+\/1\.webp$/.test(url || '') ||
     /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url || '') ? url : '';
 }
@@ -233,6 +233,18 @@ function readList(html, source) {
     }
   }
   return missions;
+}
+
+export async function wikiMissionDraft(title, read) {
+  const source = findSource(title);
+  if (!source) return;
+  const { game, listPage } = source;
+  const guild = source === guildWars;
+  const { data } = await read(guild ? '/games/missions/source/guild-wars-2'
+    : { url: '/games/missions/source', params: { game, page: listPage } });
+  const rows = guild ? data : readList(data, source);
+  if (rows.length) return { rows, wikiGame: game, source: game + ' / ' + listPage,
+    missionSource: { provider: guild ? game : 'mediawiki', listPage } };
 }
 
 export default function GameMissions({ gameId, title, searchTitle = '', onSearchTitleChange, alternateTitles, value, missionSource, onImport, disabled }) {

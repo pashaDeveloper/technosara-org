@@ -2,6 +2,18 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { xboxImages, sonyImages, read } = require('../services/gameMedia.service');
 
+test('Xbox covers prefer posters and fall back only to portrait branded art', () => {
+  const Images = [
+    { ImagePurpose: 'BoxArt', Width: 900, Height: 900, Uri: '//example.com/square' },
+    { ImagePurpose: 'BrandedKeyArt', Width: 900, Height: 600, Uri: '//example.com/banner' },
+    { ImagePurpose: 'BrandedKeyArt', Width: '584', Height: '1000', Uri: '//example.com/cover' },
+  ];
+  const covers = () => xboxImages({ Product: { LocalizedProperties: [{ Images }] } }, 'box').box_images;
+  assert.deepEqual(covers(), ['https://example.com/cover']);
+  Images.push({ ImagePurpose: 'Poster', Width: 900, Height: 1350, Uri: '//example.com/poster' });
+  assert.deepEqual(covers(), ['https://example.com/poster']);
+});
+
 test('Xbox square tile candidates are included and separated from banners', () => {
   const result = xboxImages({ Product: { LocalizedProperties: [{ Language: 'en-US', ProductTitle: 'Game', Images: [
     { ImagePurpose: 'SquareTitle', Uri: '//images.example.com/square.jpg' },

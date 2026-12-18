@@ -32,9 +32,17 @@ function platformTags(platform, title) {
     return Object.hasOwn(aliases, base) ? aliases[base] : base;
   }).find(key => Object.hasOwn(consoleNames, key));
   const actions = isJailbreak ? ['دانلود'] : ['دانلود', 'اکانت', 'دیسک'];
-  return (consoleNames[names] || []).flatMap(name => actions.map(action =>
-    `${action} ${title} برای ${name}${isJailbreak ? ' جلبریک' : ''}`
-  ));
+  const isPlayStation = names === 'ps4' || names === 'ps5';
+  const tags = (consoleNames[names] || []).flatMap(name => {
+    const labels = actions.map(action => `${action} ${title} برای ${name}${isJailbreak ? ' جلبریک' : ''}`);
+    if (isPlayStation) labels.push(`دانلود ${title} برای ${name} کپی خور`);
+    return labels;
+  });
+  if (isPlayStation) {
+    const generation = names.slice(2);
+    tags.push(`دانلود ${title} برای پی اس ${generation} کپی خور`);
+  }
+  return tags;
 }
 export function gameTagLabels(game, platformOptions = [], tagOptions = []) {
   const label = item => item?.name_fa || item?.name || item?.name_en || '';

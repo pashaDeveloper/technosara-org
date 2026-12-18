@@ -169,7 +169,7 @@ async function read(input, fetcher = fetch) {
       if (source.provider === 'steam') {
         const data = await details(source.id, fetcher);
         rows = steamStorage(data);
-        pc_requirements = steamRequirements(data, source.source);
+        pc_requirements = await require('./pcNotes.service').localizePcNotes(steamRequirements(data, source.source), fetcher);
       }
       else {
         let data = await request(source.request, fetcher);

@@ -20,13 +20,12 @@ import React, { useEffect, useMemo } from "react";
 import Container from "../shared/Container";
 import Image from "next/image";
 import StarRating from "../shared/StarRating";
-import { useRouter } from "next/navigation";
+import CardLink from "@/components/shared/CardLink";
 import { useGetProductsQuery } from "@/services/product/productApi";
 import ExpertCard from "../shared/skeletonLoading/ExpertCard";
 import { toast } from "react-hot-toast";
 
 const ExpertChoice = ({ className }) => {
-  const router = useRouter();
 
   const {
     data: productsData,
@@ -57,20 +56,9 @@ const ExpertChoice = ({ className }) => {
             </>
           ) : (
             <>
-              {products?.slice(-8)?.map((product, index) => (
-                <div
-                  key={index}
-                  className="flex min-w-0 flex-col gap-y-3 border p-2 md:gap-y-4 md:p-4 rounded-lg hover:border-gray-400 transition-colors cursor-pointer"
-                  onClick={() =>
-                    router.push(
-                      `/product?product_id=${
-                        product?._id
-                      }&product_title=${product.title
-                        .replace(/ /g, "-")
-                        .toLowerCase()}}`
-                    )
-                  }
-                >
+              {products?.slice(-8)?.map((product) => (
+                <CardLink key={product._id} href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`}
+                  className="relative flex min-w-0 flex-col gap-y-3 border p-2 md:gap-y-4 md:p-4 rounded-lg hover:border-gray-400 transition-colors cursor-pointer">
                   <div className="grid aspect-square grid-cols-12 grid-rows-6 gap-2 overflow-hidden rounded-md bg-white">
                     {product.gallery.map((thumbnail, idx) => (
                       <Image
@@ -114,7 +102,7 @@ const ExpertChoice = ({ className }) => {
                       </div>
                     </div>
                   </article>
-                </div>
+                </CardLink>
               ))}
             </>
           )}

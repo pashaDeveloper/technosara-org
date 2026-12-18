@@ -98,7 +98,9 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
             <button type="button" aria-label="پاک کردن فیلترها" title="پاک کردن فیلترها" onClick={reset} className="mr-auto ml-2 rounded-full p-2 text-gray-500 hover:bg-gray-100"><HiOutlineX className="h-5 w-5" /></button>
             <button type="button" aria-label="بستن فیلترها" onClick={() => setActive(null)} className="rounded-full bg-gray-100 p-2 hover:bg-gray-200"><HiOutlineX className="h-5 w-5" /></button>
           </header>
-          <div role="tablist" aria-label="انواع فیلتر" className="mx-3 mt-3 grid shrink-0 grid-cols-4 gap-1.5 rounded-lg border border-gray-200 bg-gray-100 p-1">
+          <div role="tablist" aria-label="انواع فیلتر" className="relative isolate mx-3 mt-3 grid shrink-0 grid-cols-4 rounded-xl border-2 border-pink-50 bg-pink-50 ring-1 ring-pink-100">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-1/4 rounded-lg bg-pink-600 shadow-md shadow-pink-600/20 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
+              style={{ transform: `translateX(${-100 * mobileGroups.indexOf(selectedGroup)}%)` }} />
             {mobileGroups.map((group) => (
               <button key={group.key} id={`tab-${group.key}`} type="button" role="tab" aria-selected={tab === group.key} aria-controls={`panel-${group.key}`} tabIndex={tab === group.key ? 0 : -1}
                 onClick={() => setTab(group.key)} onKeyDown={(event) => {
@@ -108,12 +110,12 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
                   const next = event.key === "Home" ? 0 : event.key === "End" ? mobileGroups.length - 1 : (index + (event.key === "ArrowLeft" ? 1 : -1) + mobileGroups.length) % mobileGroups.length;
                   setTab(mobileGroups[next].key);
                   document.getElementById(`tab-${mobileGroups[next].key}`)?.focus();
-                }} className="flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-xs font-semibold text-gray-600 focus-visible:outline-pink-600 aria-selected:bg-gray-700 aria-selected:text-white aria-selected:shadow-sm">
+                }} className="relative flex min-w-0 items-center justify-center rounded-lg px-1 py-1 text-sm font-bold text-pink-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-800 aria-selected:text-white motion-safe:transition-colors motion-safe:duration-150">
                 {group.title}
               </button>
             ))}
           </div>
-          <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+          <div key={tab} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="filter-panel min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
             {tab === "capabilities" ? <CapabilityFilters capabilities={capabilities} onChange={onChange} /> : isLoading ? <Rows count={2} /> : isError ? (
               <div role="status" className="py-6 text-center text-sm"><p>دریافت فیلترها انجام نشد.</p><button type="button" onClick={refetch} className="mt-3 text-pink-600">تلاش دوباره</button></div>
             ) : <>
@@ -130,15 +132,19 @@ export default function GameFilters({ options, filter, capabilities, onChange, r
               </fieldset>
               {!visibleOptions.length && <div className="mt-4"><Rows count={2} /></div>}
             </>}
-          </div>          <footer className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          </div>
+          <footer className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button type="button" onClick={() => setActive(null)} className="w-full rounded-xl bg-pink-600 py-3 text-sm font-medium text-white transition-colors hover:bg-pink-700">{resultsLoading ? "در حال دریافت بازی‌ها…" : `نمایش ${resultCount.toLocaleString("fa-IR")} بازی`}</button>
           </footer>
         </div>
       </dialog>
       <style jsx>{`
-        .filter-sheet[open] { animation: slide-up 240ms ease-out; }
+        @media (prefers-reduced-motion: no-preference) {
+          .filter-sheet[open] { animation: slide-up 240ms ease-out; }
+          .filter-panel { animation: reveal-options 180ms ease-out; }
+        }
+        @keyframes reveal-options { from { opacity: 0; transform: translateY(6px); } }
         @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-        @media (prefers-reduced-motion: reduce) { .filter-sheet[open] { animation: none; } }
       `}</style>
     </aside>
   );

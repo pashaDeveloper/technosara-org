@@ -41,6 +41,8 @@ export function consoleFormSource(title, ...fields) {
   return { title: name, official_stores: [...links].sort().map(url => ({ url })) };
 }
 
+import { importMessage } from './importFeedback';
+
 export async function runDlcBatch(items, action, onResult, isCurrent = () => true) {
   const report = { saved: 0, failed: 0 };
   for (const item of items) {
@@ -54,7 +56,7 @@ export async function runDlcBatch(items, action, onResult, isCurrent = () => tru
     } catch (error) {
       if (!isCurrent()) break;
       report.failed++;
-      onResult(item, { state: 'error', message: error?.data?.description || error?.data?.message || error?.message || 'دریافت ناموفق بود؛ دوباره تلاش کنید.' });
+      onResult(item, { state: 'error', message: importMessage(error) });
     }
   }
   return report;

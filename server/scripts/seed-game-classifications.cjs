@@ -1,3 +1,4 @@
+const { modeSlug } = require('../utils/gameCapabilities');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -19,7 +20,7 @@ async function main() {
   const before = {}, plans = {};
   for (const [key, Model] of Object.entries(models)) {
     before[key] = await Model.find().setOptions({ withDeleted: true }).lean();
-    const slugs = new Set(before[key].map(row => row.slug));
+    const slugs = new Set(before[key].map(row => key === "gameModes" ? modeSlug(row.slug) : row.slug));
     let order = Math.max(-1, ...before[key].map(row => row.sort_order || 0)) + 1;
     plans[key] = [];
     for (const entry of data[key]) {

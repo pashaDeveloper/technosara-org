@@ -8,8 +8,9 @@ const labels = {
 function rows(tier) {
   if (!tier) return [];
   if (Array.isArray(tier)) return tier;
+  const values = { ...tier, additional_notes: tier.additional_notes_fa || tier.additional_notes };
   return [
-    ...Object.entries(labels).flatMap(([key, label]) => tier[key] ? [{ label, value: tier[key] }] : []),
+    ...Object.entries(labels).flatMap(([key, label]) => values[key] ? [{ label, value: values[key] }] : []),
     ...(tier.other || []),
   ];
 }
@@ -36,7 +37,7 @@ export default function PcRequirements({ requirements }) {
         <dl dir="ltr" className="px-3 text-left [overflow-wrap:anywhere]">
           {items.map((item, index) => <div key={`${item.label}-${index}`} className="flex flex-wrap gap-x-2 py-0.5">
             <dt className="font-semibold">{item.label}</dt>
-            <dd className="whitespace-pre-line">{item.value}</dd>
+            <dd dir={item.label === labels.additional_notes ? 'auto' : undefined} className="whitespace-pre-line">{item.value}</dd>
           </div>)}
         </dl>
       </section>;

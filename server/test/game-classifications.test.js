@@ -3,6 +3,15 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const Game = require('../models/game.model');
 const GameMode = require('../models/gameMode.model');
+
+test('game modes retain Persian labels separately from the original name', () => {
+  const mode = new GameMode({ name: 'Co-Op', name_en: 'Co-Op', name_fa: 'همکاری', slug: 'co-op' });
+  assert.equal(mode.toObject().name_fa, 'همکاری');
+  mode.set({ name_fa: 'همکاری گروهی' });
+  assert.equal(mode.name_fa, 'همکاری گروهی');
+  assert.equal(mode.name, 'Co-Op');
+  assert.equal(mode.name_en, 'Co-Op');
+});
 const GameSeries = require('../models/gameSeries.model');
 const { gameClassificationValues, gameClassificationFilters } = require('../utils/gameClassifications');
 const service = require('../services/game.service');
@@ -32,6 +41,7 @@ test('game creation and partial updates persist both classification relationship
   assert.equal(String(saved.game_mode_ids[0]), mode);
   assert.equal(String(saved.game_series_ids[0]), series);
   let update;
+  t.mock.method(Game, 'findById', () => ({ select: async () => saved }));
   t.mock.method(Game, 'findByIdAndUpdate', async (key, body) => { update = body; return saved; });
   await service.updateGame({ params: { id: id() }, body: { title: 'Changed' } }, response());
   assert.equal(Object.hasOwn(update, 'game_mode_ids'), false);

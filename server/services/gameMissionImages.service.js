@@ -19,6 +19,9 @@ function imageSource(value) {
   if (url.origin === 'https://www.powerpyx.com' && url.pathname.startsWith('/wp-content/uploads/')) {
     return { url };
   }
+  if (url.origin === 'https://www.gamepressure.com' && /^\/[a-z0-9-]+\/gfx\/word\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(url.pathname)) {
+    return { url };
+  }
   if (url.origin === 'https://outlawdb.com' && /^\/i\/1920\/img\/rdr2\/mission\/[a-z0-9-]+\/1\.webp$/.test(url.pathname)) {
     return { url };
   }
@@ -72,4 +75,4 @@ async function storeMissionImages(gameId, missions) {
   return result;
 }
 
-module.exports = { storeMissionImages, download };
+module.exports = { storeMissionImages, download, imageSource };

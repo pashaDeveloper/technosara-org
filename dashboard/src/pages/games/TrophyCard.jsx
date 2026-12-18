@@ -17,6 +17,8 @@ function Badge({ title, children, tone = 'neutral', technical = false }) {
   </span>;
 }
 
+import { importMessage, missingSteps, notifyImport } from './importFeedback';
+
 export default function TrophyCard({ trophy, provider, progress, allowTranslation = true, importStatus, importing = false, retryDisabled = false }) {
   const element = useRef(null);
   const [visible, setVisible] = useState(false), [texts, setTexts] = useState({}), [error, setError] = useState('');
@@ -37,7 +39,7 @@ export default function TrophyCard({ trophy, provider, progress, allowTranslatio
         if (trophy[`${key}_fa`]) { setTexts(previous => ({ ...previous, [key]: trophy[`${key}_fa`] })); continue; }
         if (!allowTranslation) continue;
         const text = trophy[key];
-        if (!text || /[\u0600-\u06ff]/.test(text)) continue;
+        if (!text || !/\p{L}/u.test(text) || /[\u0600-\u06ff]/.test(text)) continue;
         try {
           let promise = translations.get(text);
           if (!promise) {
@@ -52,7 +54,12 @@ export default function TrophyCard({ trophy, provider, progress, allowTranslatio
           try { translated = await promise; } catch (failure) { if (translations.get(text) === promise) translations.delete(text); throw failure; }
           if (cancelled) return;
           setTexts(previous => ({ ...previous, [key]: translated }));
-        } catch { if (!cancelled) setError('ترجمه کامل نشد؛ متن اصلی نمایش داده می‌شود.'); }
+        } catch (failure) {
+          if (cancelled) return;
+          const reason = 'ترجمه کامل نشد. ' + importMessage(failure);
+          setError(reason);
+          if (retry) notifyImport('تروفی', trophy.name + ' — ' + reason);
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -63,6 +70,8 @@ export default function TrophyCard({ trophy, provider, progress, allowTranslatio
     {importStatus && <div role="status" className={`text-xs ${importStatus.complete ? 'text-green-700' : 'text-amber-700'}`}>
       {importStatus.complete ? '✓ ثبت، ترجمه و آپلود کامل' : <span>ثبت {importStatus.registered ? '✓' : '○'} · ترجمه {importStatus.translated ? '✓' : '○'} · آپلود تصاویر {importStatus.uploaded ? '✓' : '○'}</span>}
     </div>}
+    {!pending && importStatus?.registered && !importStatus.complete &&
+      <p className="text-xs text-red-600">{missingSteps(importStatus)}</p>}
     <div className="flex items-center gap-3">
       {trophy.icon_url ? <img src={trophy.icon_url} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-lg bg-white/70 object-contain dark:bg-slate-900/60" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white/70 dark:bg-slate-900/60"><Trophy strokeWidth={1.75} className={`size-6 ${trophyColors[trophy.achievement_type] || trophyColors.silver}`} /></span>}
       <div className="min-w-0 text-sm"><h3 dir="auto" className="break-words font-semibold">{texts.name || trophy.name_fa || trophy.name}</h3>

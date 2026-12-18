@@ -115,6 +115,15 @@ test('recovery keeps stored images during outages and never probes arbitrary hos
   assert.equal(calls,1);assert.equal(result.record.image,'https://res.cloudinary.com/demo/kept.webp');
   assert.equal(await recovery.missingCloudImage('http://127.0.0.1/image',()=>{throw Error('must not fetch')}),false);
 });
+test('recovery leaves the gallery empty after the final screenshot becomes a video thumbnail', async t => {
+  await stubScreenshotDownload(t);
+  fixture(t, {
+    screenshots: [],
+    gamebrain_source: { screenshots: ['https://example.com/shot.jpg'] },
+    video_source_keys: [{ url: 'https://example.com/m.mp4', thumbnail: 'https://example.com/game/test/trailer/thumbnail-a.jpg' }],
+  });
+  assert.deepEqual((await recovery.recover(id)).record.screenshots, []);
+});
 test('missing source is fetched again and restores empty screenshots',async t=>{
   await stubScreenshotDownload(t);
   fixture(t,{id:123,screenshots:[]});let calls=0;

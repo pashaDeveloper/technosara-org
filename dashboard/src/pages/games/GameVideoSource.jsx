@@ -101,6 +101,23 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
   const uploadLock = useRef(false);
   const [error, setError] = useState('');
 
+  async function selectThumbnail(video, original) {
+    if (uploadLock.current || disabled) return;
+    uploadLock.current = true;
+    setError('');
+    onBusyChange(true);
+    try {
+      const image = await importGameMedia(original, title, kind + '_thumbnail');
+      if (saved.includes(video.savedUrl)) onThumbnailChange(video.savedUrl, image.url, original);
+      else setPendingThumbnails(previous => ({ ...previous, [video.key]: { url: image.url, original } }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      uploadLock.current = false;
+      onBusyChange(false);
+    }
+  }
+
   async function search() {
     setMatches([]);
     setSummary('');
@@ -133,7 +150,12 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         setProgress({ current: index + 1, total: videos.length });
         try {
           const uploaded = await importGameMedia(video.url, title, kind);
-          onSelect(uploaded.url, video.key, pendingThumbnails[video.key] || video.thumbnail || uploaded.blur?.url, video.savedUrl);
+          onSelect(uploaded.url, video.key, pendingThumbnails[video.key]?.url || video.thumbnail || uploaded.blur?.url, video.savedUrl, pendingThumbnails[video.key]?.original);
+          setPendingThumbnails(previous => {
+            const next = { ...previous };
+            delete next[video.key];
+            return next;
+          });
         } catch (failure) {
           failed++;
           lastError = failure.message || 'ذخیرهٔ ویدئو ناموفق بود.';
@@ -197,7 +219,7 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         const added = saved.includes(savedUrl);
         const uploaded = added && isStoredMedia(savedUrl);
         const failure = !uploaded && uploadErrors[video.key];
-        const thumbnail = pendingThumbnails[video.key] || video.thumbnail;
+        const thumbnail = pendingThumbnails[video.key]?.url || video.thumbnail;
         const eligible = canUpload(video);
         return <article key={video.url} className={cardClass}>
           <h3 dir="auto" title={video.title || video.provider} className="truncate text-sm font-medium">{video.title || video.provider}</h3>
@@ -224,10 +246,7 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
             </div>
           </div>
           <ThumbnailPicker images={thumbnailImages} value={thumbnail} disabled={disabled || Boolean(progress)}
-            onSelect={url => {
-              if (added) onThumbnailChange(savedUrl, url);
-              else setPendingThumbnails(previous => ({ ...previous, [video.key]: url }));
-            }} />
+            onSelect={url => selectThumbnail(video, url)} />
         </article>;
       })}
     </div>}

@@ -1,7 +1,7 @@
 const definitions = [
   ['single_player', 'تک‌نفره', 'mode', ['single_player', 'single-player']],
   ['online_multiplayer', 'چندنفرهٔ آنلاین', 'mode', ['online_multiplayer', 'online multi-player', 'online multiplayer']],
-  ['local_multiplayer', 'چندنفرهٔ محلی', 'mode', ['local_multiplayer', 'local multi-player', '4 player local']],
+  ['local_multiplayer', 'چندنفرهٔ محلی', 'mode', ['local_multiplayer', 'local multi-player']],
   ['online_coop', 'همکاری آنلاین', 'mode', ['online_coop', 'online co-op']],
   ['local_coop', 'همکاری محلی', 'mode', ['local_coop', 'local co-op']],
   ['crossplay', 'بازی بین پلتفرمی', 'feature', ['crossplay', 'cross-platform multiplayer', 'cross-platform play']],
@@ -17,9 +17,15 @@ const definitions = [
 const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const aliasesFor = item => [item.key, ...item.aliases].map(normalize);
 const matches = (row, item) => [row.value, row.code, row.slug, row.name, row.name_en].some(value => value && aliasesFor(item).includes(normalize(value)));
+const { gameModes } = require('../data/game-classifications.json');
+function modeSlug(value) {
+  return gameModes.find(mode => normalize(mode.slug) === normalize(value))?.slug ?? value;
+}
 const infer = source => Object.fromEntries(definitions.filter(item => item.group !== 'platform').filter(item => {
   const rows = item.group === 'mode' ? source.play_modes : source.tags;
-  return Array.isArray(rows) && rows.some(row => typeof row === 'string' ? aliasesFor(item).includes(normalize(row)) : matches(row, item));
+  // A player count is evidence of local play, but is a separate catalog option.
+  const sourceItem = item.key === 'local_multiplayer' ? { ...item, aliases: [...item.aliases, '4 player local'] } : item;
+  return Array.isArray(rows) && rows.some(row => typeof row === 'string' ? aliasesFor(sourceItem).includes(normalize(row)) : matches(row, sourceItem));
 }).map(item => [item.key, true]));
 const invalid = () => Object.assign(new Error('اطلاعات قابلیت‌های بازی معتبر نیست.'), { status: 400 });
 function parse(value) { try { return typeof value === 'string' ? JSON.parse(value) : value; } catch { throw invalid(); } }
@@ -66,14 +72,23 @@ async function capabilityValues(body, existing = {}) {
       }
       if (state === undefined) continue;
       const found = rows.filter(row => matches(row, item));
+      const identity = group === 'mode' ? 'slug' : 'code';
+      const key = group === 'mode' ? modeSlug(item.key) : item.key;
+      if (state === true && found.length > 1) {
+        const rank = row => {
+          if (row[identity] === key) return 0;
+          if (row.value === item.key) return 1;
+          if (ids.has(String(row._id))) return 2;
+          return 3;
+        };
+        found.sort((a, b) => rank(a) - rank(b) || String(a._id).localeCompare(String(b._id)));
+      }
       for (const row of found) ids.delete(String(row._id));
       if (state !== true) continue;
-      if (found.length > 1) throw Object.assign(new Error(`چند گزینه برای ${item.label} ثبت شده است.`), { status: 409 });
       let doc = found[0];
       if (!doc) {
-        const identity = group === 'mode' ? 'slug' : 'code';
-        try { doc = await Model.findOneAndUpdate({ [identity]: item.key, isDeleted: false }, { $setOnInsert: { name: item.label, name_en: item.key, [identity]: item.key } }, { upsert: true, new: true, runValidators: true }); }
-        catch (error) { if (error.code !== 11000) throw error; doc = await Model.findOne({ [identity]: item.key, isDeleted: false }); if (!doc) throw error; }
+        try { doc = await Model.findOneAndUpdate({ [identity]: key, isDeleted: false }, { $setOnInsert: { name: item.label, name_en: item.key, [identity]: key } }, { upsert: true, new: true, runValidators: true }); }
+        catch (error) { if (error.code !== 11000) throw error; doc = await Model.findOne({ [identity]: key, isDeleted: false }); if (!doc) throw error; }
       }
       ids.add(String(doc._id));
     }
@@ -114,4 +129,4 @@ function catalogCapabilityStatus(game) {
   return status;
 }
 
-module.exports = { definitions, infer, validateStates, capabilityValues, matches, capabilityFilter, catalogCapabilityStatus };
+module.exports = { modeSlug, definitions, infer, validateStates, capabilityValues, matches, capabilityFilter, catalogCapabilityStatus };
