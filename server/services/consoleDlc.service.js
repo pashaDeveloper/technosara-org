@@ -1,4 +1,4 @@
-const { playableProducts } = require('./xboxCatalog.service');
+const { playableProducts, primaryProducts } = require('./xboxCatalog.service');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const Game = require('../models/game.model');
@@ -146,7 +146,7 @@ async function xboxList(source, fetcher = fetch) {
     return await xboxChannel(source, fetcher);
   } catch (error) {
     if (error.code !== 'XBOX_CHANNEL_UNAVAILABLE') throw error;
-    const games = await playableProducts(source.id, fetcher);
+    const games = primaryProducts(await playableProducts(source.id, fetcher));
     const ids = [...new Set(games.map(game => game.product_id))];
     if (ids.length !== 1 || ids[0] === source.id) throw error;
     const list = await xboxChannel({ ...source, id: ids[0] }, fetcher);
@@ -387,4 +387,4 @@ async function importOne(gameId, input, admin, fetcher = fetch) {
     return { key: preview.key, provider: preview.provider, app_id: preview.app_id, parent_app_id: preview.parent_app_id, content_id: content._id, content: content.toObject(), title: content.title, download_links: downloads, created, ...require('./importCompletion').completion(content, 'dlc'), warnings: preview.warnings };
   } finally { active.delete(lock); }
 }
-module.exports = { SONY_ADDONS_HASH, sourceLink, inputLinks, sonyCache, sonyList, xboxList, normalizeXbox, normalizeSony, discoverDraft, previewOne, importOne };
+module.exports = { inferredSony, sonyPage, SONY_ADDONS_HASH, sourceLink, inputLinks, sonyCache, sonyList, xboxList, normalizeXbox, normalizeSony, discoverDraft, previewOne, importOne };

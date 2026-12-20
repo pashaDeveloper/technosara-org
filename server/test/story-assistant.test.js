@@ -71,3 +71,15 @@ test('concurrent edits are preserved when applying suggestions', async t => {
     assert.equal(res.code, 409);
   }
 });
+
+test('chapter guides support Chapter Select and unheaded lists, excluding extras', async () => {
+  for (const heading of ['<h2>Chapter Select</h2>', '']) {
+    const html = '<h1>Test Game Walkthrough - All Chapters</h1><div class="entry-content">' + heading +
+      '<ol><li><a href="/test-game-chapter-1/">First</a></li><li><a href="/test-game-chapter-2/">Second</a></li></ol>' +
+      '<h2>Side Quests</h2><ul><li><a href="/test-game-chapter-3-extra/">Extra</a></li></ul></div>';
+    const result = await assistant.collect('Test Game', 'missions', async url =>
+      url.endsWith('-all-chapters/') ? new Response(html) : new Response('', { status: 301 }));
+    assert.equal(result.missionSource.listPage, 'test-game-walkthrough-all-chapters');
+    assert.deepEqual(result.rows.map(row => row.title), ['First', 'Second']);
+  }
+});

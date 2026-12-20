@@ -1,5 +1,5 @@
 const { importCollection } = require('./platpricesTrophies.service');
-const { playableProducts } = require('./xboxCatalog.service');
+const { playableProducts, primaryProducts } = require('./xboxCatalog.service');
 const { inputLinks } = require('./consoleDlc.service');
 const Game = require('../models/game.model');
 const mongoose = require('mongoose');
@@ -37,12 +37,15 @@ async function candidates(input = {}, fetcher = fetch) {
   return [...new Map(rows.map(row => [row.ppid, row])).values()];
 }
 async function resolveProducts(input, fetcher) {
-  const links = inputLinks(input).filter(row => row.provider === 'xbox');
+  const productId = String(input.product_id || '').trim().toUpperCase();
+  if (input.manual === true && !/^[A-Z0-9]{12}$/.test(productId)) throw fail('شناسهٔ محصول Xbox باید ۱۲ حرف یا رقم انگلیسی باشد.');
+  const links = input.manual === true ? [{ id: productId }] : inputLinks(input).filter(row => row.provider === 'xbox');
   if (!links.length) throw fail('ابتدا لینک رسمی نسخهٔ Xbox بازی را ثبت کنید.');
   const mappings = [];
   for (const { id: root } of links) {
-    const games = await playableProducts(root, fetcher);
-    if (new Set(games.map(row => row.title_id)).size > 1) {
+    const all = await playableProducts(root, fetcher);
+    const games = input.manual === true ? all : primaryProducts(all);
+    if (input.manual !== true && new Set(games.map(row => row.title_id)).size > 1) {
       throw fail('این بستهٔ Xbox چند مجموعه اچیومنت دارد. نسخهٔ اصلی موردنظر را انتخاب کنید.', 409);
     }
     mappings.push(...games.map(row => ({ ...row, product_id: root })));
@@ -53,7 +56,7 @@ async function resolveProducts(input, fetcher) {
 async function preview(input = {}, fetcher = fetch) {
   const titleId = id(input.ppid);
   const mappings = await resolveProducts(input, fetcher);
-  const mapping = mappings.find(row => row.title_id === titleId && row.product_id === input.product_id);
+  const mapping = mappings.find(row => row.title_id === titleId && row.product_id === String(input.product_id || '').trim().toUpperCase());
   if (!mapping) throw fail('شناسهٔ اچیومنت با لینک فروشگاه بازی تطابق ندارد.', 409);
   const account = await request('account', fetcher);
   const xuid = id(account.profileUsers?.[0]?.id);
@@ -91,7 +94,7 @@ async function preview(input = {}, fetcher = fetch) {
     if (token) tokens.add(token);
     if (!token && Number.isInteger(page.pagingInfo?.totalRecords) && page.pagingInfo.totalRecords !== trophies.length) throw fail('فهرست اچیومنت‌ها ناقص است.', 502);
   } while (token);
-  return { provider: 'openxbl', product_id: mapping.product_id, ppid: titleId, platform: input.platform, game, list_id: titleId, total: trophies.length, counts: { standard: trophies.length }, trophies, account_progress };
+  return { provider: 'openxbl', manual: input.manual === true, product_id: mapping.product_id, ppid: titleId, platform: input.platform, game, list_id: titleId, total: trophies.length, counts: { standard: trophies.length }, trophies, account_progress };
 }
 function validDate(value) {
   if (typeof value !== 'string' || value.startsWith('0001-')) return null;

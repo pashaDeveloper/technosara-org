@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FaPlaystation, FaXbox } from 'react-icons/fa';
-import { FiSearch } from 'react-icons/fi';
+import StoreTitleSearch from './StoreTitleSearch';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { useFetchStoreDescriptionsMutation } from './StoreDescriptions';
 
+const ps3Id = /^(?:(?:B[LC][EUJAK]S|BLJM|NP[EUJAHK][A-Z])\d{5}(?:_\d{2})?|[A-Z]{2}\d{4}-(?:B[LC][EUJAK]S|BLJM|NP[EUJAHK][A-Z])\d{5}_\d{2}-[A-Z0-9]{16})$/i;
+
 const stores = [
-  { id: 'sony', name: 'PlayStation', example: 'PPSA15304', Icon: FaPlaystation },
+  { id: 'sony', name: 'PlayStation', example: 'BLES12345 / PPSA15304', Icon: FaPlaystation },
   { id: 'xbox', name: 'Xbox', example: '9NNX1VVR3KNQ', Icon: FaXbox },
 ];
 
@@ -13,7 +15,7 @@ export function storeProductId(provider, value) {
   try {
     const url = new URL(value);
     if (provider === 'sony' && url.hostname === 'store.playstation.com') {
-      return url.pathname.match(/\/(?:product)\/[A-Z]{2}\d{4}-((?:PPSA|CUSA)\d{5})_\d{2}-/i)?.[1].toUpperCase() || '';
+      return url.pathname.match(/\/(?:product)\/[A-Z]{2}\d{4}-((?:PPSA|CUSA|(?:B[LC][EUJAK]S|BLJM|NP[EUJAHK][A-Z]))\d{5})_\d{2}-/i)?.[1].toUpperCase() || '';
     }
     if (provider === 'xbox' && ['xbox.com', 'www.xbox.com'].includes(url.hostname)) {
       return url.pathname.match(/\/([A-Z0-9]{12})\/?$/i)?.[1].toUpperCase() || '';
@@ -22,10 +24,9 @@ export function storeProductId(provider, value) {
   return '';
 }
 
-export default function StoreGameLookup({ query, disabled, onApply, savedIds }) {
+export default function StoreGameLookup({ query, disabled, onApply, onPs3Id, savedIds }) {
   const [fetchGame] = useFetchStoreDescriptionsMutation();
   const [activeStore, setActiveStore] = useState(null);
-  const [nameQuery, setNameQuery] = useState('');
   const [draftIds, setDraftIds] = useState({});
   const productId = provider => draftIds[provider] ?? savedIds?.[provider] ?? '';
   const sonyId = productId('sony');
@@ -45,7 +46,7 @@ export default function StoreGameLookup({ query, disabled, onApply, savedIds }) 
       request.current?.abort();
       request.current = null;
     };
-  }, [query, sonyId, xboxId, activeStore, nameQuery]);
+  }, [query, sonyId, xboxId, activeStore]);
 
   async function search(provider, url) {
     request.current?.abort();
@@ -60,7 +61,16 @@ export default function StoreGameLookup({ query, disabled, onApply, savedIds }) 
     request.current = pending;
     try {
       const response = await pending.unwrap();
-      if (request.current === pending) setResult(response.data);
+      if (request.current !== pending) return;
+      if (provider === 'xbox' && !url && /^[A-Z0-9]{12}$/.test(id)) {
+        if (storeProductId('xbox', response.data.url) !== id) {
+          setError('شناسهٔ پاسخ Xbox با شناسهٔ واردشده یکسان نیست.');
+          return;
+        }
+        onApply(response.data, id);
+        setDraftIds(previous => ({ ...previous, xbox: undefined }));
+        setActiveStore(null);
+      } else setResult(response.data);
     } catch (failure) {
       if (request.current !== pending) return;
       const choices = failure.data?.candidates || [];
@@ -71,65 +81,15 @@ export default function StoreGameLookup({ query, disabled, onApply, savedIds }) 
     }
   }
 
-  async function searchNames() {
-    if (nameQuery.trim().length < 2 || loading) return;
-    request.current?.abort();
-    setLoading(true);
-    setError('');
-    setCandidates([]);
-    const pending = fetchGame({ title: nameQuery.trim(), suggest: true });
-    request.current = pending;
-    try {
-      const { data } = await pending.unwrap();
-      if (request.current !== pending) return;
-      setCandidates(data);
-      if (!data.length) setError('بازی‌ای با این نام در فروشگاه‌ها پیدا نشد.');
-    } catch (failure) {
-      if (request.current === pending) setError(failure.data?.description || failure.data?.message || 'جست‌وجو ناموفق بود.');
-    } finally {
-      if (request.current === pending) setLoading(false);
-    }
-  }
-
   return <div className="flex items-center gap-1">
-    <Popover open={activeStore === 'name'} onOpenChange={open => {
-      setActiveStore(previous => open ? 'name' : previous === 'name' ? null : previous);
-      if (open) setNameQuery(query || '');
-    }}>
-      <PopoverTrigger asChild>
-        <button type="button" title="جست‌وجوی نام دقیق بازی" aria-label="جست‌وجوی نام دقیق بازی" disabled={disabled}
-          className="grid h-7 w-7 place-items-center rounded-md border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800">
-          <FiSearch aria-hidden="true" size={15} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" dir="rtl" aria-label="جست‌وجوی نام دقیق بازی" className="w-80 max-w-[calc(100vw-1rem)] space-y-2 p-3 text-sm">
-        <label htmlFor="store-name-search" className="block font-medium">نام بازی</label>
-        <div className="flex gap-2">
-          <input id="store-name-search" value={nameQuery} dir="auto" maxLength={200} placeholder="بخشی از نام بازی" autoComplete="off"
-            onChange={event => setNameQuery(event.target.value)} className="h-8 min-w-0 flex-1 rounded-md border-slate-300 px-2 text-xs dark:bg-slate-800"
-            onKeyDown={event => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              searchNames();
-            }} />
-          <button type="button" onClick={searchNames} disabled={loading || nameQuery.trim().length < 2}
-            className="rounded-md border px-2 text-xs disabled:opacity-50">جست‌وجو</button>
-        </div>
-        {loading && <p role="status">در حال جست‌وجو…</p>}
-        {error && <p role="alert" className="text-red-600">{error}</p>}
-        {candidates.length > 0 && <ul className="max-h-56 space-y-1 overflow-y-auto">
-          {candidates.map(item => <li key={item.url}>
-            <button type="button" disabled={disabled} onClick={() => { onApply(item); setActiveStore(null); }}
-              className="flex w-full items-center justify-between gap-2 rounded px-2 py-2 text-start hover:bg-slate-100 dark:hover:bg-slate-700">
-              <span dir="auto">{item.title}</span>
-              <span className="shrink-0 text-xs text-slate-500">{item.provider === 'xbox' ? 'Xbox' : 'PlayStation'}</span>
-            </button>
-          </li>)}
-        </ul>}
-      </PopoverContent>
-    </Popover>
+    <StoreTitleSearch query={query} fetchGame={fetchGame} disabled={disabled} onApply={onApply} label="جست‌وجوی نام دقیق بازی" />
     {stores.map(({ id, name, example, Icon }) => {
       const code = productId(id);
+      const ps3 = id === 'sony' && ps3Id.test(code.trim());
+      function applyId() {
+        onPs3Id(code.trim().toUpperCase());
+        setActiveStore(null);
+      }
       const canSearch = Boolean(code.trim() || query?.trim());
       return <Popover key={id} open={activeStore === id}
         onOpenChange={open => setActiveStore(previous => open ? id : previous === id ? null : previous)}>
@@ -148,12 +108,15 @@ export default function StoreGameLookup({ query, disabled, onApply, savedIds }) 
               onKeyDown={event => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
                 event.preventDefault();
-                if (!disabled && !loading && canSearch) search(id);
+                if (!disabled && !loading && canSearch) ps3 ? applyId() : search(id);
               }}
               className="h-8 min-w-0 flex-1 rounded-md border-slate-300 px-2 text-xs dark:border-slate-600 dark:bg-slate-800" />
             <button type="button" className="rounded-md border px-2 text-xs disabled:opacity-50"
-              disabled={disabled || loading || !canSearch} onClick={() => search(id)}>جست‌وجو</button>
+              disabled={disabled || loading || !canSearch} onClick={() => search(id)}>{id === 'xbox' && code.trim() ? 'اعمال شناسه' : 'جست‌وجو'}</button>
           </div>
+          {id === 'xbox' && <p className="text-xs text-slate-500">این شناسه منبع همهٔ اطلاعات Xbox بازی می‌شود.</p>}
+          {ps3 && <button type="button" disabled={disabled || loading} onClick={applyId}
+            className="w-full rounded-md bg-emerald-700 px-2 py-2 text-xs text-white">ثبت شناسه PS3 در فرم</button>}
           {loading && <p role="status">در حال جست‌وجو…</p>}
           {error && <p role="alert" className="text-red-600">{error}</p>}
           {candidates.map(item => <button key={item.url} type="button" disabled={disabled}

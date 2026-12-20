@@ -1,3 +1,4 @@
+const { matchingTitle } = require('./xboxCatalog.service');
 const platforms = new Map([[0, 'Xbox One'], [1, 'Xbox Series X|S'], [9, 'Windows PC']]);
 // https://www.xbox.com/en-US/regions
 const markets = [
@@ -59,7 +60,15 @@ async function catalogPackages(ids, market, fetcher) {
   for (let offset = 0; offset < children.length; offset += 20) {
     products.push(...await catalogProducts(children.slice(offset, offset + 20), market, fetcher));
   }
-  return products.flatMap(product => {
+  const selected = new Set(ids);
+  const title = row => row.LocalizedProperties?.[0]?.ProductTitle;
+  for (const root of products.filter(row => present.has(row.ProductId))) {
+    const childIds = bundledIds(root);
+    const candidates = products.filter(row => childIds.includes(row.ProductId));
+    const match = matchingTitle(title(root), candidates, title);
+    for (const row of match ? [match] : candidates) selected.add(row.ProductId);
+  }
+  return products.filter(product => selected.has(product.ProductId)).flatMap(product => {
     const packages = (product.DisplaySkuAvailabilities || []).flatMap(({ Sku }) =>
       Sku?.SkuType === 'full' ? Sku.Properties?.Packages || [] : []);
     return packages.flatMap(pkg => {
@@ -121,4 +130,4 @@ async function lookupAll(productId, fetcher = fetch) {
   return { rows, partial: partial || results.some(result => result.status === 'rejected') };
 }
 
-module.exports = { lookup, lookupAll, bundleTitles };
+module.exports = { catalogProducts, bundledIds, lookup, lookupAll, bundleTitles };

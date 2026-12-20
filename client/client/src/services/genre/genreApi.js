@@ -1,13 +1,15 @@
 import { canimApi } from "../canim";
-import { imageUrl } from "@/components/games/details/gameDetailMedia";
+import { gameImage, imageUrl } from "@/components/games/details/gameDetailMedia";
 
 const names = (items = []) => [...new Set(items
   .map((item) => item?.name_fa || item?.name || item?.name_en || item?.value).filter(Boolean))];
 
 function gameCard(game) {
+  const image = gameImage(game.image || game.cover_media_id, game.cover_media_id?.thumbnail_url, game);
   return {
     ...game,
-    image: imageUrl(game.image) || imageUrl(game.cover_media_id),
+    image: image.src || imageUrl(game.cover_media_id),
+    preview_url: image.preview,
     summary: game.short_description,
   };
 }

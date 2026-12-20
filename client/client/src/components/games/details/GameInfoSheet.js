@@ -1,8 +1,9 @@
-import Image from "next/image";
+import ProgressiveGameImage from "./ProgressiveGameImage";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { FiArrowLeft, FiArrowRight, FiAward, FiMinus, FiMonitor, FiPackage, FiPlus } from "react-icons/fi";
 import { FaPlaystation, FaXbox } from "react-icons/fa";
-import { asArray, formatNumber, imageUrl } from "./gameDetailMedia";
+import { asArray, formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 import { gameCapabilityOptions } from "../gameCapabilityOptions";
 import GameDownloadBadges from "./GameDownloadBadges";
 
@@ -222,11 +223,11 @@ function Overview({ game, showTitle = true }) {
 }
 
 function ResourceIcon({ item, trophy, alt = "" }) {
-  const src = imageUrl(item.image || item.icon_url);
+  const { src, preview } = gameImage(item.image || item.icon_url, null, item);
   const Icon = trophy ? FiAward : FiPackage;
   return (
     <span className={`relative grid shrink-0 place-items-center overflow-hidden bg-[var(--accent-dim)] text-xl text-neutral-500 ${resourcePhoto}`}>
-      {src ? <Image src={src} alt={alt} fill unoptimized className="object-cover" /> : <Icon aria-hidden="true" />}
+      {src ? <ProgressiveGameImage src={src} preview={preview} alt={alt} fill loading="lazy" /> : <Icon aria-hidden="true" />}
     </span>
   );
 }

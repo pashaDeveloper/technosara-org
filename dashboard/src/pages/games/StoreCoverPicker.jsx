@@ -1,3 +1,4 @@
+import StoreTitleSearch from './StoreTitleSearch';
 import React, { useEffect, useRef, useState } from 'react';
 import { FaPlaystation, FaXbox } from 'react-icons/fa';
 import { nabApi } from '../../services/nab';
@@ -49,7 +50,7 @@ export default function StoreCoverPicker({ title, officialStores, offers, select
     let cancelled = false;
     const scheduledGeneration = generation.current;
     const timer = setTimeout(async () => {
-      if (kind === 'detail' && scheduledGeneration !== generation.current) return;
+      if (scheduledGeneration !== generation.current) return;
       attempted.current = key;
       const provider = selectedXboxUrl ? 'xbox' : 'sony';
       const found = await load(provider, true);
@@ -57,8 +58,8 @@ export default function StoreCoverPicker({ title, officialStores, offers, select
     }, 1000);
     return () => { cancelled = true; clearTimeout(timer); ++generation.current; setLoading(''); };
   }, [auto, disabled, kind, title, officialStores, offers, selectedXboxUrl]);
-  async function load(provider, silent = false, selectedUrl = '') {
-    if (!title?.trim() || title.trim().length < 2) {
+  async function load(provider, silent = false, selectedUrl = '', updateEdition = true) {
+    if (!selectedUrl && (!title?.trim() || title.trim().length < 2)) {
       toast.error('ابتدا نام بازی را انتخاب یا وارد کنید.');
       return;
     }
@@ -123,7 +124,7 @@ export default function StoreCoverPicker({ title, officialStores, offers, select
     } finally {
       if (version === generation.current) {
         setLoading('');
-        if (selectedUrl) onEditionSelect?.(provider, selectedUrl);
+        if (selectedUrl && updateEdition) onEditionSelect?.(provider, selectedUrl);
       }
     }
   }
@@ -143,6 +144,9 @@ export default function StoreCoverPicker({ title, officialStores, offers, select
     </dialog>}
     {!compact && kind === 'portrait' && <span className="text-xs text-slate-500">{loading ? 'در حال دریافت کاور عمودی از API…' : 'کاور عمودی از PlayStation یا Xbox'}</span>}
     <div dir="ltr" aria-busy={Boolean(loading)} className="inline-flex overflow-hidden rounded-full">
+      <StoreTitleSearch compact query={title} fetchGame={resolveStore} disabled={disabled || Boolean(loading)}
+        label={kind === 'portrait' ? 'جست‌وجوی بازی برای کاور عمودی' : kind === 'detail' ? 'جست‌وجوی بازی برای بنر' : 'جست‌وجوی بازی برای کاور کارت'}
+        onApply={item => load(item.provider, false, item.url, false)} />
       {[['sony', 'PlayStation', FaPlaystation], ['xbox', 'Xbox', FaXbox]].map(([provider, label, Icon]) => <button key={provider} type="button" aria-label={`انتخاب ${kind === 'portrait' ? 'کاور عمودی' : kind === 'detail' ? 'تصویر اصلی جزئیات' : 'کاور کارت'} از ${label}`} title={label} disabled={disabled || Boolean(loading)} onClick={() => load(provider)} className={`flex h-8 w-8 items-center justify-center text-white disabled:opacity-50 ${provider === 'sony' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}><Icon aria-hidden="true" className="h-4 w-4" /></button>)}
     </div>
   </>;

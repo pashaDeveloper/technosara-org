@@ -221,3 +221,44 @@ test('Xbox suggestions promote an exact base game omitted from the search page',
   assert.equal(results[0].title, 'Borderlands®4');
   assert.match(results[0].url, new RegExp(baseId + '$'));
 });
+
+test('description suggestions include Steam on request and retain console results on Steam failure', async () => {
+  const { suggestTitles } = require('../services/storeDescriptions.service');
+  let steamCalls = 0;
+  const fetcher = async url => {
+    if (url.includes('displaycatalog')) return Response.json({ Products: [
+      { ProductId: '9NH18TKPS522', LocalizedProperties: [{ ProductTitle: 'Resident Evil 3' }] },
+    ] });
+    if (url.includes('storesearch')) {
+      if (++steamCalls > 1) throw Error('unavailable');
+      return Response.json({ items: [{ id: 952060, name: 'Resident Evil 3' }] });
+    }
+    return Response.json({ links: [{ id: 'CUSA14168', name: 'Resident Evil 3' }] });
+  };
+  const lookup = includeSteam => suggestTitles('Resident Evil 3', fetcher, { includeSteam });
+  const providers = rows => [...new Set(rows.map(row => row.provider))].sort();
+  assert.deepEqual(providers(await lookup(false)), ['sony', 'xbox']);
+  assert.equal(steamCalls, 0);
+  const rows = await lookup(true);
+  assert.deepEqual(providers(rows), ['sony', 'steam', 'xbox']);
+  assert.equal(rows.find(row => row.provider === 'steam').url, 'https://store.steampowered.com/app/952060/');
+  assert.deepEqual(providers(await lookup(true)), ['sony', 'xbox']);
+});
+
+test('trailer search uses only the chosen store edition and preserves video exclusions', async t => {
+  const steam = require('../services/steamDlc.service');
+  const { read } = require('../services/gameVideoSources.service');
+  const trailer = 'https://example.com/launch.mp4';
+  t.mock.method(steam, 'details', async id => {
+    assert.equal(id, '952060');
+    return { type: 'game', movies: [
+      { name: 'Launch trailer', mp4: { max: trailer } },
+      { name: 'Gameplay', mp4: { max: 'https://example.com/play.mp4' } },
+    ] };
+  });
+  const input = { title: 'Far Cry 6', selected_store: 'steam', kind: 'trailer', store_urls: ['https://store.steampowered.com/app/952060/'] };
+  assert.deepEqual((await read(input)).map(item => item.url), [trailer]);
+  assert.deepEqual(await read({ ...input, exclude_urls: [trailer] }), []);
+  await assert.rejects(read({ ...input, selected_store: 'xbox' }), { status: 400 });
+  await assert.rejects(read({ ...input, store_urls: [] }), { status: 400 });
+});

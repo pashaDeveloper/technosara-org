@@ -6,7 +6,7 @@ import GameImageAsset from './GameImageAsset';
 import { isStoredMedia } from './mediaUploadUtils';
 import { useFetchCardCoverSourceMutation } from './StoreCoverPicker';
 
-export default function ScreenshotGallery({ hasVideoThumbnail, value, onChange, gameTitle, selectedXboxUrl, disabled, onBusyChange, onPendingChange }) {
+export default function ScreenshotGallery({ autoXbox, hasVideoThumbnail, value, onChange, gameTitle, selectedXboxUrl, disabled, onBusyChange, onPendingChange }) {
   const [fetchMedia, { isLoading: fetchingMedia }] = useFetchCardCoverSourceMutation();
   const mediaRequest = useRef(null);
   const attempted = useRef('');
@@ -43,14 +43,15 @@ export default function ScreenshotGallery({ hasVideoThumbnail, value, onChange, 
   }
   useEffect(() => {
     const title = gameTitle?.trim();
-    if (hasVideoThumbnail || disabled || !title || title.length < 2 || input.some(Boolean) || attempted.current === title) return;
+    const source = selectedXboxUrl || title;
+    if (disabled || attempted.current === source || (!autoXbox && (input.some(Boolean) || hasVideoThumbnail)) || (!selectedXboxUrl && (!title || title.length < 2))) return;
     const timer = setTimeout(async () => {
-      if (mediaRequest.current || rows.current.some(row => row.url)) return;
-      attempted.current = title;
-      await loadScreenshots('steam', true);
+      if (mediaRequest.current || (!autoXbox && rows.current.some(row => row.url))) return;
+      attempted.current = source;
+      await loadScreenshots(selectedXboxUrl ? 'xbox' : 'steam', true);
     }, 750);
     return () => clearTimeout(timer);
-  }, [gameTitle, value, disabled, selectedXboxUrl, hasVideoThumbnail]);
+  }, [gameTitle, value, disabled, selectedXboxUrl, hasVideoThumbnail, autoXbox]);
   function uploadState(id, busy) { if (busy) active.current.add(id); else active.current.delete(id); latest.current.onBusyChange?.(batch.current || active.current.size > 0); }
   async function uploadAll() {
     if (batch.current || disabled) return;

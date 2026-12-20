@@ -18,7 +18,7 @@ import { importMessage as message, missingSteps, notifyImport } from './importFe
 
 const providerName = provider => provider === 'playstation' ? 'PlayStation' : provider === 'xbox' ? 'Xbox' : 'Steam';
 const providerIcons = { playstation: FaPlaystation, xbox: FaXbox, steam: FaSteam };
-export default forwardRef(function GameDlcImport({ gameId, title, psxhubTitle, officialStores, offers, disabled, onBusyChange, autoFetch = true, storedItems = [], onPreviewChange }, ref) {
+export default forwardRef(function GameDlcImport({ xboxProductId, gameId, title, psxhubTitle, officialStores, offers, disabled, onBusyChange, autoFetch = true, storedItems = [], onPreviewChange }, ref) {
   const [discover] = useDiscoverDraftSteamDlcMutation(), [preview] = usePreviewSteamDlcMutation(), [importDlc] = useImportSteamDlcMutation();
   const [list, setList] = useState(null), [results, setResults] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [chosenProvider, setSelectedProvider] = useState(null);
@@ -83,7 +83,9 @@ export default forwardRef(function GameDlcImport({ gameId, title, psxhubTitle, o
       request.current = discover(input);
       const response = await request.current.unwrap();
       if (version !== generation.current) return;
-      const merged = [...new Map([...persisted, ...response.data.items].map(item => [dlcKey(item), item])).values()];
+      const retained = xboxProductId && response.data.parents?.some(row => row.provider === 'xbox' && row.app_id === xboxProductId)
+        ? persisted.filter(row => row.provider !== 'xbox') : persisted;
+      const merged = [...new Map([...retained, ...response.data.items].map(item => [dlcKey(item), item])).values()];
       setList({ ...response.data, items: merged });
       const failures = response.data.errors || [];
       if (failures.length) notifyImport('دریافت فهرست DLC', providerName(failures[0].provider) + ' — ' + failures[0].message);
@@ -101,7 +103,7 @@ export default forwardRef(function GameDlcImport({ gameId, title, psxhubTitle, o
     request.current?.abort(); running.current = false;
     setProgress(null); setList(null); setResults({}); setCoverChecks({}); setCoverRepairs({}); setError(''); setBusy(sourceKey !== '[]');
     const sourceChanged = previousSource.current !== sourceKey;
-    if (sourceChanged) setSelectedProvider(null);
+    if (sourceChanged) setSelectedProvider(xboxProductId ? 'xbox' : null);
     previousSource.current = sourceKey;
     if (!autoFetch && !sourceChanged) {
       setList({ items: storedItems, errors: [] });
@@ -126,7 +128,7 @@ export default forwardRef(function GameDlcImport({ gameId, title, psxhubTitle, o
       return { ...report, failed: report.failed + (list?.errors?.length || 0) + (error ? 1 : 0) };
     },
   }));
-  const items = list?.items?.length ? list.items : persisted;
+  const items = list?.items ?? persisted;
   const repairingCover = Object.values(coverRepairs).some(repair => repair.pending);
   async function refreshCover(item) {
     const key = dlcKey(item);

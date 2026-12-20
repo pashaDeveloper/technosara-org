@@ -466,7 +466,7 @@ const schema = new mongoose.Schema({
   },
   playstation_product_id: {
     type: String, trim: true, uppercase: true,
-    match: /^(?:(?:PPSA|CUSA)\d{5}(?:_\d{2})?|[A-Z]{2}\d{4}-(?:PPSA|CUSA)\d{5}_\d{2}-[A-Z0-9]{16})$/
+    match: require('../utils/playstationIds').productId
   },
   xbox_product_id: { type: String, trim: true, uppercase: true, match: /^[A-Z0-9]{12}$/ },
   xbox_download_links: { type: String, default: '', maxlength: 16000 },

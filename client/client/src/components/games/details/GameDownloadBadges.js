@@ -84,36 +84,10 @@ function CopyDownloadLinks({ text, label, accessibleLabel, className, iconOnly =
   );
 }
 
-function openDownload(event) {
-  const href = event.currentTarget.getAttribute("href")?.trim();
-  if (!/^https?:\/\//i.test(href)) {
-    event.preventDefault();
-    toast.error("لینک دانلود معتبر نیست.");
-    return;
-  }
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    toast.success("درخواست دانلود ارسال شد.");
-    return;
-  }
-  event.preventDefault();
-  let tab;
-  try {
-    tab = window.open("about:blank", "_blank");
-    if (!tab) {
-      toast.error("مرورگر اجازهٔ باز کردن لینک دانلود را نداد.");
-      return;
-    }
-    tab.opener = null;
-    const link = tab.document.createElement("a");
-    link.href = href;
-    link.rel = "noreferrer";
-    tab.document.body.append(link);
-    link.click();
-    toast.success("درخواست دانلود ارسال شد.");
-  } catch {
-    tab?.close();
-    toast.error("باز کردن لینک دانلود انجام نشد.");
-  }
+function downloadUrl(value) {
+  const url = String(value || "").trim();
+  if (!/^https?:\/\//i.test(url)) return "";
+  return url.replace(/^http:\/\/gst\.prod\.dl\.playstation\.net\//i, "https://gst.prod.dl.playstation.net/");
 }
 
 function DownloadList({ links, light, grouped = false, singleRegion, sharedVersion, sharedGameCode, dlc = false }) {
@@ -140,7 +114,7 @@ function DownloadList({ links, light, grouped = false, singleRegion, sharedVersi
         {!dlc && version && version !== sharedVersion && <bdi className={metadata}>{version}</bdi>}
         {!dlc && gameCode && gameCode !== sharedGameCode && <bdi className={metadata}>{gameCode}</bdi>}
         <span className="ms-auto inline-flex shrink-0 items-center gap-2">
-          <a href={url} target="_blank" rel="noreferrer" onClick={openDownload} title={filename ? `دانلود ${filename}` : "دانلود"}
+          <a href={url} download={filename || true} target="_blank" rel="noopener noreferrer" title={filename ? `دانلود ${filename}` : "دانلود"}
             aria-label={partNumber != null ? `دانلود قسمت ${partNumber}` : "دانلود"} className={download}>
             <FiDownload size={16} aria-hidden="true" />
           </a>
@@ -205,7 +179,8 @@ function DownloadGroup({ title, region, links, light }) {
   );
 }
 
-export default function GameDownloadBadges({ links, platforms = [], light = false, collapsible = false, dlc = false }) {
+export default function GameDownloadBadges({ links: sourceLinks, platforms = [], light = false, collapsible = false, dlc = false }) {
+  const links = sourceLinks?.map(link => ({ ...link, url: downloadUrl(link.url) })).filter(link => link.url);
   if (!links?.length) return null;
   if (!collapsible) return <DownloadList links={links} light={light} />;
 

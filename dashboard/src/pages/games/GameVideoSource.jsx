@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import StoreTitleSearch from './StoreTitleSearch';
+import { useFetchStoreDescriptionsMutation } from './StoreDescriptions';
 import { useFetchGameVideoSourcesMutation } from '../../services/games/gameApi';
 import { importGameMedia, isStoredMedia } from './mediaUploadUtils';
 import { VideoPreview } from './ProviderField';
@@ -92,6 +94,7 @@ function ThumbnailPicker({ images, value, disabled, onSelect }) {
 
 export default function GameVideoSource({ kind, title, gamebrainId, stores, offers, disabled, onBusyChange, saved, otherSaved, sourceKeys, thumbnailImages, onSelect, onRemove, onThumbnailChange }) {
   const [fetchSources, { isLoading }] = useFetchGameVideoSourcesMutation();
+  const [fetchTitles] = useFetchStoreDescriptionsMutation();
   const [matches, setMatches] = useState([]);
   const [pendingThumbnails, setPendingThumbnails] = useState({});
   const [importing, setImporting] = useState('');
@@ -118,17 +121,20 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
     }
   }
 
-  async function search() {
+  async function search(item) {
     setMatches([]);
     setSummary('');
     setError('');
     try {
       const response = await fetchSources({
-        kind, title, gamebrain_id: gamebrainId,
+        kind, title: item?.title || title,
+        gamebrain_id: item ? undefined : gamebrainId,
+        selected_store: item?.provider,
         exclude_urls: otherSaved,
-        store_urls: [...new Set([...storeUrls(stores), ...storeUrls(offers)])],
+        store_urls: item ? [item.url] : [...new Set([...storeUrls(stores), ...storeUrls(offers)])],
       }).unwrap();
       setMatches(response.data);
+      if (item && response.data.length) setSummary('تریلرهای ' + item.title + ' از ' + response.data[0].provider);
       if (!response.data.length) setError('ویدئوی مرتبط در منابع بازی پیدا نشد.');
     } catch (failure) {
       setError(failure.data?.description || failure.data?.message || 'دریافت ویدئو از منبع ناموفق بود.');
@@ -204,7 +210,10 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         label={`آپلود همه (${uploadable.length.toLocaleString('fa-IR')})`}
         disabled={disabled || isLoading || Boolean(progress) || !uploadable.length} onClick={() => upload(uploadable)} />
       <SendButton type="button" icon={FiDownload} label={isLoading ? 'در حال دریافت…' : `دریافت ${label}`}
-        disabled={disabled || isLoading || Boolean(importing) || !title?.trim()} onClick={search} />
+        disabled={disabled || isLoading || Boolean(importing) || !title?.trim()} onClick={() => search()} />
+      {kind === 'trailer' && <StoreTitleSearch includeSteam query={title} fetchGame={fetchTitles}
+        label="جست‌وجوی بازی برای دریافت تریلر" disabled={disabled || isLoading || Boolean(importing)}
+        onApply={search} />}
   </div>;
 
   return <section className="min-w-0 space-y-4">

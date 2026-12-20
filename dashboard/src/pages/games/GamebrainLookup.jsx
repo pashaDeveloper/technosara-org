@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { useLazySuggestGamebrainQuery, useLazyGetGamebrainDetailsQuery } from '../../services/games/gamebrainApi';
 import { toast } from 'react-hot-toast';
 
-export function useGamebrainLookup(title, onSelect, savedTitle) {
+export function useGamebrainLookup(title, onSelect, savedTitle, savedGameId) {
   const [suggest] = useLazySuggestGamebrainQuery();
   const [details] = useLazyGetGamebrainDetailsQuery();
   const [items, setItems] = useState([]);
@@ -25,10 +25,8 @@ export function useGamebrainLookup(title, onSelect, savedTitle) {
     const version = ++generation.current;
     setItems([]); setActive(-1); setError(''); setLoading(false);
     if (savedTitle && query === savedTitle.trim()) { setOpen(false); return; }
-    if (selected && query === selected.name.trim()) return undefined;
-    ++detailGeneration.current;
-    detailRequest.current?.abort();
-    setSelected(null); setGame(null); setLocal(null); setDetailError(''); setLoadingDetails(false);
+    if (selected && query === selected.name.trim()) { setOpen(false); return; }
+    // Typing changes the suggestions only. Selection owns the detail request and local record.
     if (query.length < 2) { setOpen(false); return undefined; }
     setLoading(true); setOpen(true);
     let request;
@@ -50,6 +48,12 @@ export function useGamebrainLookup(title, onSelect, savedTitle) {
   useEffect(() => () => { ++detailGeneration.current; detailRequest.current?.abort(); }, []);
 
   async function select(item) {
+    const currentId = selected?.id ?? savedGameId;
+    if (currentId != null && String(currentId) === String(item.id) && !detailError) {
+      setOpen(false);
+      setActive(-1);
+      return;
+    }
     ++generation.current;
     const version = ++detailGeneration.current;
     detailRequest.current?.abort();

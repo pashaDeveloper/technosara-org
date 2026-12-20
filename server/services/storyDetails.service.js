@@ -64,13 +64,17 @@ async function mission(row, source, wikiGame, request) {
   if (!response.ok) return {};
   const $ = load(await response.text());
   const root = $(source === 'powerpyx' ? '.entry-content' : '.p-word');
+  const objectives = source === 'powerpyx' ? root.find('p,h2,h3,h4').filter((_, el) =>
+    /^(?:main )?objectives?\s*:?$/i.test(plain($(el).text()))).first().next('ul,ol').children('li')
+    .toArray().map(el => plain($(el).text())).filter(Boolean).slice(0, 30) : [];
   const description = root.find('p').toArray().map(el => plain($(el).text()))
     .find(text => text.length > 35 && !/walkthrough|this guide|^(?:difficulty|how to unlock|reward|starting location|recommended level|objectives|note):/i.test(text));
   const imageUrl = root.find('img').toArray()
     .flatMap(el => [$(el).attr('data-src'), $(el).attr('src')])
+    .concat($('meta[property="og:image"]').attr('content'))
     .filter(src => picture(src) && URL.canParse(src, url))
     .map(src => new URL(src, url).href).find(src => imageSource(src));
-  return { description, imageUrl };
+  return { description, imageUrl, objectives };
 }
 
 async function character(row, title, request) {
@@ -93,6 +97,14 @@ async function enrich(row, context, request = fetch) {
     : character(row, context.title, request)).catch(() => ({}));
   const patch = {};
   if (!row.imageUrl && details.imageUrl) patch.imageUrl = details.imageUrl;
+  if (isMission && !row.description?.trim() && details.objectives?.length) {
+    const text = details.objectives.map((goal, index) => (index + 1) + '. ' + goal).join('\n');
+    const result = await translatePersian(text, request, {
+      sourceLanguage: 'en', targetLanguage: 'fa', longText: true,
+    }).catch(() => null);
+    if (fa(result?.translation)) patch.description = 'اهداف مرحله\n' + result.translation;
+    return patch;
+  }
   if (!fa(row[field])) {
     const text = intro((isMission ? row.description || details.description : details.description || row.description) || '');
     if (fa(text)) patch[field] = text;

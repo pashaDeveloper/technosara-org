@@ -19,7 +19,14 @@ async function readProduct(productId, fetcher) {
   if (!product) throw fail('نسخهٔ Xbox در کاتالوگ پیدا نشد.', 404);
   return product;
 }
+function matchingTitle(title, rows, getName) {
+  if (!title?.trim()) return null;
+  const name = title.trim().toLowerCase();
+  const matches = rows.filter(row => getName(row)?.trim().toLowerCase() === name);
+  return matches.length === 1 ? matches[0] : null;
+}
 async function playableProducts(root, fetcher) {
+  let rootTitle;
   const mappings = [];
   const queue = [{ id: root, depth: 0 }];
   const visited = new Set();
@@ -28,6 +35,7 @@ async function playableProducts(root, fetcher) {
     visited.add(link.id);
     if (visited.size > 64) throw fail('تعداد نسخه‌های مرتبط Xbox بیش از حد مجاز است.', 409);
     const product = await readProduct(link.id, fetcher);
+    if (!link.depth) rootTitle = product.LocalizedProperties?.[0]?.ProductTitle;
     const titleIds = [...new Set((product.AlternateIds || []).filter(row => row.IdType === 'XboxTitleId').map(row => titleId(row.Value)))];
     // Prefer the primary game. Some bundles mark no child as primary.
     if (!titleIds.length && link.depth < 3) {
@@ -41,6 +49,14 @@ async function playableProducts(root, fetcher) {
     const devices = generations.flatMap(value => value === 'ConsoleGen8' ? ['XboxOne'] : value === 'ConsoleGen9' ? ['XboxSeries'] : []);
     for (const title_id of titleIds) mappings.push({ product_id: link.id, title_id, title: { titleId: title_id, name: product.LocalizedProperties?.[0]?.ProductTitle || link.id, devices } });
   }
+  if (rootTitle && mappings.length > 1) {
+    const match = matchingTitle(rootTitle, mappings, row => row.title.name);
+    if (match) match.matchesBundleTitle = true;
+  }
   return mappings;
 }
-module.exports = { playableProducts };
+function primaryProducts(games) {
+  const match = games.find(row => row.matchesBundleTitle);
+  return match ? [match] : games;
+}
+module.exports = { playableProducts, primaryProducts, matchingTitle };

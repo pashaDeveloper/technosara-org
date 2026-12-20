@@ -32,10 +32,17 @@ function candidate(value, title, provider, kind, cover) {
     direct: /\.(mp4|m4v|webm|ogg|ogv|mov)$/i.test(url.pathname) };
 }
 
-async function read({ kind, title, gamebrain_id, store_urls = [], exclude_urls = [] }) {
+async function read({ kind, title, gamebrain_id, selected_store, store_urls = [], exclude_urls = [] }) {
   if (!['gameplay', 'trailer'].includes(kind) || typeof title !== 'string' || !title.trim() || title.length > 200 ||
       !Array.isArray(store_urls) || store_urls.length > 100 || !Array.isArray(exclude_urls) || exclude_urls.length > 250) {
     throw Object.assign(new Error('Invalid video lookup'), { status: 400 });
+  }
+
+  if (selected_store !== undefined) {
+    if (!['steam', 'xbox', 'sony'].includes(selected_store) || store_urls.length !== 1) {
+      throw Object.assign(new Error('Invalid video source'), { status: 400 });
+    }
+    productUrl(selected_store, store_urls[0]);
   }
 
   const source = async () => {
@@ -112,10 +119,19 @@ async function read({ kind, title, gamebrain_id, store_urls = [], exclude_urls =
       return [candidate(`https://www.youtube.com/watch?v=${id}`, name, 'YouTube', kind, row.snippet?.thumbnails?.high?.url)].filter(Boolean);
     });
   };
+  if (selected_store) {
+    const videos = selected_store === 'steam' ? await storefront()
+      : await consoleVideos({ provider: selected_store, url: store_urls[0] });
+    return uniqueVideos(videos, kind, exclude_urls);
+  }
   const results = await Promise.allSettled([...stores.map(consoleVideos), discoverConsoles(), source(), storefront(), youtube()]);
   const official = (publisherVideos.get(compactTitle(title)) || []).map(row =>
     candidate(`https://www.youtube.com/watch?v=${row.id}`, row.title, row.provider, row.kind));
   const videos = [...official, ...results.flatMap(result => result.status === 'fulfilled' ? result.value : [])];
+  return uniqueVideos(videos, kind, exclude_urls);
+}
+
+function uniqueVideos(videos, kind, exclude_urls) {
   const unique = new Map();
   for (const video of videos) {
     const previous = unique.get(video.key);

@@ -31,7 +31,7 @@ function CharacterRow({ character, title, disabled, loading, onPick }) {
   const { currentData, isFetching, isError, refetch } = api.useReadCharacterImageChoicesQuery({ id: character.id, title }, { skip: !open });
   const selected = character.imageSourceUrl || character.imageUrl;
   return <li className="w-[23rem] max-w-[85vw] shrink-0 space-y-3 rounded-xl border-r-4 border-blue-400 bg-blue-50 p-4 dark:bg-blue-950">
-    <GameStoryImage src={character.imageUrl && photoSrc(character.imageUrl)} pending={loading} />
+    <GameStoryImage src={character.imageUrl && photoSrc(character.imageUrl)} pending={loading} retryLabel={'بارگذاری دوباره تصویر ' + character.name} />
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
         <bdi>{character.name}</bdi>
@@ -46,12 +46,14 @@ function CharacterRow({ character, title, disabled, loading, onPick }) {
       {isError && <p role="status" className="text-sm">دریافت عکس‌ها انجام نشد. <button type="button" className="underline" onClick={refetch}>تلاش دوباره</button></p>}
       {currentData?.data?.length === 0 && <p role="status" className="text-sm">عکسی برای این شخصیت در منابع متصل پیدا نشد.</p>}
       {currentData?.data?.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {currentData.data.map(image => <button key={image.url} type="button" disabled={disabled} aria-pressed={selected === image.url}
+        {currentData.data.map(image => <div key={image.url} className="relative min-w-0">
+          <GameStoryImage compact src={photoSrc(image.url)} retryLabel={'بارگذاری دوباره تصویر ' + image.title} />
+          <button type="button" disabled={disabled} aria-pressed={selected === image.url}
           aria-label={image.title} title={image.title} onClick={() => onPick(image.url)}
-          className="overflow-hidden rounded-lg border border-slate-300 text-xs aria-pressed:border-emerald-600 aria-pressed:ring-2 aria-pressed:ring-emerald-600">
-          <img src={photoSrc(image.url)} alt="" loading="lazy" className="aspect-video w-full object-contain" />
+          className="block w-full text-xs after:absolute after:inset-0 after:rounded-lg after:border after:border-slate-300 aria-pressed:border-emerald-600 aria-pressed:ring-2 aria-pressed:ring-emerald-600">
           <span className="block p-1">{selected === image.url ? 'انتخاب شده · ' : ''}{image.source}</span>
-        </button>)}
+          </button>
+        </div>)}
       </div>}
     </>}
   </li>;

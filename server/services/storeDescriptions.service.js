@@ -1,3 +1,4 @@
+const playstationIds = require('../utils/playstationIds');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 function productUrl(provider, value) {
   let url;
@@ -140,19 +141,27 @@ async function xboxTitleRows(title, fetcher) {
   }
 }
 
-async function suggestTitles(title, fetcher = fetch) {
+async function steamTitleRows(title, fetcher) {
+  const query = encodeURIComponent(title.trim());
+  const data = await require('./steamDlc.service').read(`storesearch/?term=${query}`, fetcher);
+  return (data.items || []).filter(row => /^[1-9]\d{0,9}$/.test(String(row.id))).map(row => ({ title: row.name, url: `https://store.steampowered.com/app/${row.id}/` }));
+}
+
+async function suggestTitles(title, fetcher = fetch, { includeSteam = false } = {}) {
   if (typeof title !== 'string' || title.trim().length < 2 || title.length > 200 || !normalizeTitle(title)) {
     throw fail('حداقل دو حرف از نام بازی را وارد کنید.');
   }
   const query = title.trim();
-  const results = await Promise.allSettled([
-    xboxTitleRows(query, fetcher),
-    sonyTitleRows(query, fetcher),
-    sonyTitleRows(query, fetcher, 'HK'),
-  ]);
+  const searches = [
+    ['xbox', xboxTitleRows(query, fetcher)],
+    ['sony', sonyTitleRows(query, fetcher)],
+    ['sony', sonyTitleRows(query, fetcher, 'HK')],
+  ];
+  if (includeSteam) searches.push(['steam', steamTitleRows(query, fetcher)]);
+  const results = await Promise.allSettled(searches.map(([, request]) => request));
   if (results.every(result => result.status === 'rejected')) throw fail('جست‌وجوی فروشگاه‌ها ناموفق بود.', 502);
   const groups = results.map((result, index) => result.status === 'fulfilled'
-    ? result.value.map(row => ({ ...row, provider: index === 0 ? 'xbox' : 'sony' })) : []);
+    ? result.value.map(row => ({ ...row, provider: searches[index][0] })) : []);
   const key = normalizeTitle(query);
   const rank = row => {
     const name = normalizeTitle(row.title);
@@ -160,16 +169,17 @@ async function suggestTitles(title, fetcher = fetch) {
   };
   const unique = rows => [...new Map(rows.filter(row => typeof row.title === 'string' && row.title.trim())
     .map(row => [row.url, row])).values()].sort((a, b) => rank(a) - rank(b)).slice(0, 8);
-  return [...unique(groups[0]), ...unique([...groups[1], ...groups[2]])].sort((a, b) => rank(a) - rank(b));
+  const rows = groups.flat();
+  return [...new Set(searches.map(([provider]) => provider))]
+    .flatMap(provider => unique(rows.filter(row => row.provider === provider)))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 async function byTitle(provider, title, fetcher = fetch) {
   if (!['sony', 'xbox', 'steam'].includes(provider) || typeof title !== 'string' || title.trim().length < 2 || title.length > 200 || !normalizeTitle(title)) throw fail('Invalid game title or provider');
-  const query = encodeURIComponent(title.trim());
   let rows;
   if (provider === 'steam') {
-    const data = await require('./steamDlc.service').read(`storesearch/?term=${query}`, fetcher);
-    rows = (data.items || []).filter(row => /^[1-9]\d{0,9}$/.test(String(row.id))).map(row => ({ title: row.name, url: `https://store.steampowered.com/app/${row.id}/` }));
+    rows = await steamTitleRows(title, fetcher);
   } else if (provider === 'sony') {
     return sonyByTitle(title.trim(), fetcher);
   } else {
@@ -184,7 +194,7 @@ async function byTitle(provider, title, fetcher = fetch) {
   return descriptions(provider, match.url, fetcher);
 }
 async function sonyByTitle(title, fetcher) {
-  const id = title.match(/\b(?:PPSA|CUSA)\d{5}(?:_\d{2})?\b/i)?.[0];
+  const id = title.match(playstationIds.titleInText)?.[0];
   const name = id ? title.replace(id, '').trim() : title;
   const eligible = rows => id ? rows.filter(row => {
     const product = new URL(row.url).pathname.split('/').at(-1);
@@ -238,7 +248,7 @@ async function steamDescription(urls, fetcher) {
   };
   const task = steamQueue.then(run); steamQueue = task.catch(() => {}); return task;
 }
-const sonyContentId = /^[A-Z]{2}\d{4}-(?:PPSA|CUSA)\d{5}_\d{2}-[A-Z0-9]{16}$/i;
+const sonyContentId = playstationIds.contentId;
 function sonyProductLink(id) {
   const locale = { HP: 'en-hk', EP: 'en-gb', UP: 'en-us', JP: 'ja-jp' }[id.slice(0, 2)] || 'en-us';
   return `https://store.playstation.com/${locale}/product/${id}`;
@@ -252,7 +262,7 @@ async function byProductId(provider, value, title, fetcher) {
   }
   if (provider !== 'sony') throw fail('شناسهٔ محصول Xbox معتبر نیست.');
   if (sonyContentId.test(id)) return descriptions(provider, sonyProductLink(id), fetcher);
-  if (!/^(?:PPSA|CUSA)\d{5}(?:_\d{2})?$/.test(id)) throw fail('شناسهٔ محصول PlayStation معتبر نیست.');
+  if (!playstationIds.titleId.test(id)) throw fail('شناسهٔ محصول PlayStation معتبر نیست.');
 
   const serial = id.split('_')[0];
   if (serial.startsWith('PPSA')) {

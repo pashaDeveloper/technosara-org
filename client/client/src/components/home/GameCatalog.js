@@ -50,7 +50,7 @@ export default function GameCatalog() {
       ) : !games.length ? <p role="status" className="rounded-xl border p-8 text-center text-sm">بازی‌ای پیدا نشد.</p> : (
         <div className="relative min-w-0 md:-mx-5">
           <HorizontalScroll railRef={rail} label="فهرست بازی‌ها؛ برای دیدن موارد بیشتر افقی پیمایش کنید" className="games-scroll flex w-full min-w-0 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
-            {games.map((game) => <GameCard key={game._id} game={game} compact />)}
+            {games.map((game, index) => <GameCard priority={index < 4} key={game._id} game={game} compact />)}
           </HorizontalScroll>
           <Link href="/games" onClick={advance}
             aria-label="بازی‌های بعدی یا نمایش همه در انتهای ردیف"

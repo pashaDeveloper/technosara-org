@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nabApi } from '../../services/nab';
-import { wikiMissionDraft } from './GameMissions';
+import { wikiMissionDraft, useStoryDetailsMutation } from './GameMissions';
 import { fillStoryRow, missingStoryRows, searchAliases, storyDescription, storyMatch } from './storySearch';
 import { apiUrl } from '../../utils/apiUrl';
 import GameStoryImage from './GameStoryImage';
@@ -9,9 +9,6 @@ const api = nabApi.injectEndpoints({
   endpoints: builder => ({
     storyTargets: builder.mutation({ query: () => '/games/story-assistant' }),
     storyWiki: builder.mutation({ query: request => request }),
-    storyDetails: builder.mutation({ query: body => ({
-      url: '/games/story-assistant/details', method: 'POST', body, timeout: 155000,
-    }) }),
     storyGenerate: builder.mutation({ query: body => ({
       url: '/games/story-assistant/generate', method: 'POST', body, timeout: 110000,
     }) }),
@@ -34,7 +31,7 @@ function previewUrl(url) {
 export default function StoryAssistant({ game, onImport, disabled }) {
   const [targets] = api.useStoryTargetsMutation();
   const [suggest] = api.useStorySuggestionsMutation();
-  const [details] = api.useStoryDetailsMutation();
+  const [details] = useStoryDetailsMutation();
   const [generate] = api.useStoryGenerateMutation();
   const [useModel, setUseModel] = useState(true);
   const [wiki] = api.useStoryWikiMutation();

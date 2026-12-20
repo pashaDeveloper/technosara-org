@@ -84,6 +84,9 @@ async function uploadPair(folder, full, preview, clients, selection = 'both', tr
     copies[job.provider] ||= {};
     copies[job.provider][job.variant] = results[index].value;
   });
+  if (folder.startsWith('game/') && copies.arvan?.image?.url) {
+    await require('../services/gamePreview.service').warm(copies.arvan.image.url, full);
+  }
   return copies;
 }
 

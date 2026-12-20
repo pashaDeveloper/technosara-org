@@ -1,3 +1,4 @@
+const { playableProducts, primaryProducts } = require('./xboxCatalog.service');
 const { productUrl, selectTitle, xboxTitleRows } = require('./storeDescriptions.service');
 const { steamId, details } = require('./steamDlc.service');
 const { normalizePcRequirements } = require('../utils/pcRequirements');
@@ -174,9 +175,14 @@ async function read(input, fetcher = fetch) {
       else {
         let data = await request(source.request, fetcher);
         rows = xboxStorage(data);
-        // Follow only a single explicitly primary base product, never sum a bundle's DLC.
+        // Resolve one base game without summing a bundle's add-ons.
         if (!rows.length) {
           const ids = [...new Set((data.Product?.DisplaySkuAvailabilities || []).flatMap(row => row.Sku?.Properties?.BundledSkus || []).filter(row => row.IsPrimary === true && /^[a-z0-9]{12}$/i.test(row.BigId)).map(row => row.BigId))];
+          if (!ids.length && data.Product?.DisplaySkuAvailabilities?.some(row => row.Sku?.Properties?.BundledSkus?.length)) {
+            const root = new URL(source.source).pathname.split('/').filter(Boolean).at(-1).toUpperCase();
+            const games = primaryProducts(await playableProducts(root, fetcher));
+            if (games.length === 1 && games[0].product_id !== root) ids.push(games[0].product_id);
+          }
           if (ids.length === 1) {
             const base = productUrl('xbox', `https://www.xbox.com/en-US/games/store/game/${ids[0]}`);
             data = await request(base.request, fetcher); rows = xboxStorage(data); source.source = base.source;

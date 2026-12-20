@@ -1,3 +1,4 @@
+const playstationIds = require('../utils/playstationIds');
 const origin = 'https://psxhub.ir';
 const cleanTitle = value => String(value || '').replace(/[®™©]/g, '').replace(/[‘’]/g, "'").trim()
   .replace(/\s+(?:[-–:]\s*)?PS[45](?:\s*(?:&|\/|and)\s*PS[45])?$/i, '').trim();
@@ -46,14 +47,14 @@ async function lookupSource(source, query, fetcher, { exact, suggest }) {
     const gameTitle = normalize(game.title || body.title);
     const matches = suggest ? ` ${gameTitle} `.includes(` ${query} `) : gameTitle.startsWith(query + ' ');
     if (gameTitle !== query && (exact || !matches)) continue;
-    if (!['PS4', 'PS5'].includes(game.console) || !/^(?:CUSA|PPSA)\d{5}$/.test(game.gameTitle)) continue;
+    if (!['PS3', 'PS4', 'PS5'].includes(game.console) || !playstationIds.titleId.test(game.gameTitle)) continue;
     const meta = { platform: game.console, region: game.region, title: game.title || body.title, gameCode: game.gameTitle };
-    for (const [kind, items] of [['base', game.ps4BasePieces], ['latest', game.latestVersionPieces]]) {
+    for (const [kind, items] of [['base', game.ps3BasePieces ?? game.ps4BasePieces], ['latest', game.latestVersionPieces]]) {
       downloads.push(...pieces(items).map(piece => ({ ...meta, ...piece, kind, version: kind === 'latest' ? game.latestVersion : undefined })));
     }
     for (const addon of array(game.dlcList)) {
       const links = pieces(addon.pieces);
-      const id = links[0]?.filename.match(/^([A-Z]{2}\d{4}-(?:CUSA|PPSA)\d{5}_\d{2}-[A-Z0-9]{16})(?:[._-]|$)/i)?.[1]?.toUpperCase();
+      const id = links[0]?.filename.match(playstationIds.contentInFilename)?.[1]?.toUpperCase();
       if (!id || !addon.title?.trim()) continue;
       const image = typeof addon.image === 'string' && addon.image.startsWith(origin + '/api/Files/GameImages/') ? addon.image : '';
       dlc.set(`${gameTitle}:${id}`, { ...meta, edition: meta.title, id, title: addon.title, image, links, source, version: addon.latestVersion });

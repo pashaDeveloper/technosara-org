@@ -12,11 +12,11 @@ import HorizontalScroll from "@/components/shared/HorizontalScroll";
 import GameHero, { GameHeading } from "@/components/games/details/GameHero";
 import GameGallery from "@/components/games/details/GameGallery";
 import GameDescription from "@/components/games/details/GameDescription";
+import GameEditions from "@/components/games/details/GameEditions";
 import GameRatings from "@/components/games/details/GameRatings";
 import GameComments from "@/components/games/details/GameComments";
 import GameInfoSheet, { DesktopGameInfo } from "@/components/games/details/GameInfoSheet";
 import ProgressiveGameImage from "@/components/games/details/ProgressiveGameImage";
-import { imageUrl } from "@/components/games/details/gameDetailMedia";
 import { useGetGameQuery } from "@/services/genre/genreApi";
 import { gameUrl } from "@/libs/gameUrl";
 import GameDetailSkeleton from "./GameDetailSkeleton";
@@ -64,7 +64,7 @@ function SimilarGames({ games }) {
       <h2 id="similar-games-title" className="mb-3 text-base font-semibold">بازی‌های مشابه</h2>
       <div className="relative min-w-0">
         <HorizontalScroll railRef={rail} label="بازی‌های مشابه" className="games-scroll w-full min-w-0 snap-x snap-mandatory gap-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
-          {games.map(game => <GameCard key={game.id} game={{ ...game, title: game.name_fa || game.title, image: imageUrl(game.image) }} compact />)}
+          {games.map(game => <GameCard key={game.id} game={{ ...game, title: game.name_fa || game.title }} compact />)}
         </HorizontalScroll>
         {games.length > 1 && <button type="button" onClick={advance} aria-label="بازی‌های مشابه بعدی"
           className="absolute left-0 top-[88px] z-10 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line-2)] bg-[var(--bg)] text-[var(--accent)] shadow-sm hover:bg-[var(--accent-dim)] md:top-28">
@@ -179,6 +179,7 @@ export default function GameDetail() {
               <GameGallery game={game} />
               <section className="edge-main edge-game-introduction">
                 <GameDescription game={game}>
+                  <GameEditions key={game.id} editions={game.editions} dlc={game.dlc} />
                   <SimilarGames games={game.similar_games} />
                   {game.missions?.length > 0 && <section className="mt-4 mb-2" aria-label="مراحل داستانی">
                     <h2 className="mb-3 text-base font-normal">مراحل داستانی</h2>
@@ -198,6 +199,9 @@ export default function GameDetail() {
                               <p dir="auto" className="mt-1 whitespace-pre-line break-words text-sm leading-6">{mission.description}</p>
                             </details>
                           ) : <h3 className="font-normal"><bdi>{mission.title}</bdi></h3>}
+                          {game.missionSource?.provider === "powerpyx" && /^[a-z0-9-]{1,200}$/.test(mission.sourcePage || "") &&
+                            <a href={"https://www.powerpyx.com/" + mission.sourcePage + "/"} target="_blank" rel="noopener noreferrer"
+                              className="mt-1 inline-block text-xs underline">راهنمای کامل مرحله در PowerPyx ↗</a>}
                         </div>
                       </li>)}
                     </ol>
@@ -206,7 +210,7 @@ export default function GameDetail() {
                     <h2 className="mb-3 text-base font-semibold">شخصیت‌های بازی</h2>
                     <ul className="space-y-2">
                       {game.protagonists.map(character => <li key={character.id} className="flex min-h-[73px] items-center gap-3 rounded-[10px] border border-blue-300 bg-blue-50 px-4 py-2.5">
-                        {character.imageUrl && <ProgressiveGameImage src={characterImageUrl(character.imageUrl)} preview={storyImagePreview(character.imageUrl)}
+                        {character.imageUrl && <ProgressiveGameImage retryable src={characterImageUrl(character.imageUrl)} preview={storyImagePreview(character.imageUrl)}
                           alt={`تصویر ${character.name || "یکی از شخصیت‌ها"} در بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-12 w-12 shrink-0 rounded-lg" />}
                         <div>
                           <bdi>{character.name}</bdi>

@@ -44,8 +44,8 @@ export default function GameDownloadLinks({ value, onChange, selectedIds, platfo
     return () => clearTimeout(timer);
   }, [name, ready]);
   const activeTitle = ready && name === searchTitle && name.length >= 2 ? name : '';
-  const xboxValue = xboxInput?.title === name ? xboxInput.value : productId || '';
-  const chooseXbox = value => setXboxInput({ title: name, value });
+  const xboxValue = xboxInput?.title === name && xboxInput.productId === productId ? xboxInput.value : productId || '';
+  const chooseXbox = value => setXboxInput({ title: name, value, productId });
   const inputId = xboxValue.trim().match(/(?:^|\/)([a-z0-9]{12})(?=$|[/?#])/i)?.[1]?.toUpperCase();
   const xboxName = xboxNameInput?.name === name ? xboxNameInput.value : name;
   const xboxQuery = xboxNameSearch?.name === name ? xboxNameSearch.value : activeTitle;

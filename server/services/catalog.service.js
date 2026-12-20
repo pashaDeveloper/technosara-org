@@ -112,7 +112,7 @@ async function detail(id, { internal = false } = {}) {
   if (!internal) game.capability_status = require('../utils/gameCapabilities').catalogCapabilityStatus(game);
   const query = { game_id: id };
   const [editions, game_platforms, contents, media, age_ratings, groups, achievements, store_products, news, similar_games, protagonists] = await Promise.all([
-    mongoose.model('Edition').find(query).lean(),
+    mongoose.model('Edition').find({ ...query, show_in_comparison: { $ne: false } }).lean(),
     mongoose.model('GamePlatform').find(query).populate('platform_id').lean(),
     mongoose.model('GameContent').find({ $or: [{ game_id: id }, { 'items.game_id': id }], ...(!internal ? { publication_status: 'published' } : {}) }).lean(),
     mongoose.model('Media').find(query).sort({ sort_order: 1 }).lean(),

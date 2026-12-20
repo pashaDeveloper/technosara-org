@@ -92,3 +92,27 @@ test('follows one explicitly primary base game from an edition and retains the o
  });
  assert.equal(result[0].ppid,'1661962317');assert.equal(result[0].product_id,source.product_id);assert.deepEqual(result[0].platforms,['xbox_series_xs']);
 });
+
+test('manual Xbox product lookup works without store links and verifies the selected title', async t => {
+  const input = { manual: true, product_id: 'bpj686w6s0nh' };
+  const fetcher = fixture(t);
+  const [choice] = await api.candidates(input, fetcher);
+  assert.equal(choice.product_id, 'BPJ686W6S0NH');
+  const selection = { ...input, ppid: choice.ppid, platform: choice.platforms[0] };
+  const result = await api.preview(selection, fetcher);
+  assert.equal(result.manual, true);
+  assert.equal(result.total, 2);
+  await assert.rejects(api.preview({ ...selection, ppid: '999' }, fetcher), { status: 409 });
+  await assert.rejects(api.candidates({ manual: true, product_id: 'bad' }, fetcher), { status: 400 });
+});
+
+test('manual Xbox bundle lookup returns both choices while automatic matching remains strict', async () => {
+  const product_id = '9NH18TKPS522';
+  const fetcher = async () => Response.json({ Products: [{
+    ProductId: product_id, Properties: { XboxConsoleGenCompatible: ['ConsoleGen8'] },
+    AlternateIds: ['770775860', '802418004'].map(Value => ({ IdType: 'XboxTitleId', Value }))
+  }] });
+  const choices = await api.candidates({ manual: true, product_id }, fetcher);
+  assert.deepEqual(choices.map(row => row.ppid), ['770775860', '802418004']);
+  await assert.rejects(api.candidates({ official_stores: [{ url: 'https://www.xbox.com/en-US/games/store/game/' + product_id }] }, fetcher), { status: 409 });
+});

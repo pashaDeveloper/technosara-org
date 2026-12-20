@@ -246,3 +246,37 @@ test('selected API source takes priority over existing links for the same consol
     official_stores: [{ url: previous }, { url: playstation }],
   }).map(row => row.url), [chosen, playstation]);
 });
+
+test('Xbox bundle uses the unique title matching the store product across DLC and achievements', async () => {
+  const productId = '9NH18TKPS522';
+  const baseId = 'BW3T6SNS15BH';
+  const otherId = 'BQF6RD6JG16C';
+  const source = { console_api_stores: [{ url: 'https://www.xbox.com/en-US/games/store/game/' + productId }] };
+  const fetcher = async (value, options) => {
+    const url = new URL(value);
+    if (url.hostname === 'emerald.xboxservices.com') {
+      const { ChannelId } = JSON.parse(options.body);
+      const bundle = ChannelId === 'ProductAddOns_' + productId;
+      if (!bundle) assert.equal(ChannelId, 'ProductAddOns_' + baseId);
+      return Response.json({ channels: { [ChannelId]: bundle
+        ? { title: 'Failed to Get Channel', products: [], totalItems: 0 }
+        : { products: [{ productId: childId }], totalItems: 1 } } });
+    }
+    const id = url.searchParams.get('bigIds');
+    const product = { ProductId: id, Properties: { XboxConsoleGenCompatible: ['ConsoleGen8'] },
+      LocalizedProperties: [{ ProductTitle: id === otherId ? 'Resistance' : 'Resident Evil 3' }] };
+    if (id === productId) product.DisplaySkuAvailabilities = [{ Sku: { Properties: {
+      BundledSkus: [{ BigId: otherId }, { BigId: baseId }],
+    } } }];
+    else product.AlternateIds = [{ IdType: 'XboxTitleId', Value: id === baseId ? '770775860' : '802418004' }];
+    return Response.json({ Products: [product] });
+  };
+  const result = await service.discoverDraft(source, fetcher);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.items[0].parent_app_id, productId);
+  const api = require('../services/openxblTrophies.service');
+  const choices = await api.candidates(source, fetcher);
+  assert.deepEqual(choices.map(row => row.ppid), ['770775860']);
+  assert.equal(choices[0].product_id, productId);
+  assert.equal((await api.candidates({ manual: true, product_id: productId }, fetcher)).length, 2);
+});

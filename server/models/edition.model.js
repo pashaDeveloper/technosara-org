@@ -7,6 +7,14 @@ const schema = new mongoose.Schema({
     ref: 'Game',
     required: true
   },
+  show_in_comparison: { type: Boolean, default: true },
+  provider: String,
+  product_id: String,
+  store_url: String,
+  cover: String,
+  platforms: [String],
+  included: [String],
+  edition_type: String,
   name: {
     type: String,
     required: true,

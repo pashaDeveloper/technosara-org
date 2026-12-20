@@ -45,3 +45,20 @@ test('translations work without an image provider', async () => {
     { title: 'Unknown', section: 'protagonists' }, translated);
   assert.equal(patch.description_fa, 'این یک توضیح فارسی است.');
 });
+
+test('PowerPyx objectives stay ordered, preserve repeated goals and keep the original picture', async () => {
+  const request = async (url, options) => {
+    if (new URL(url).hostname === 'edge.microsoft.com') {
+      assert.deepEqual(JSON.parse(options.body), ['1. Leave\n2. Return\n3. Leave']);
+      return translated();
+    }
+    return new Response('<div class="entry-content"><p><b>Objectives:</b></p>' +
+      '<ul><li>Leave</li><li>Return</li><li>Leave</li></ul><img src="https://www.powerpyx.com/wp-content/uploads/other.jpg"></div>');
+  };
+  const row = { title: 'Chapter 1', sourcePage: 'game-chapter-1', imageUrl: 'original' };
+  const context = { section: 'missions', provider: 'powerpyx' };
+  const patch = await enrich(row, context, request);
+  assert.match(patch.description, /\n/);
+  assert.equal(patch.imageUrl, undefined);
+  assert.deepEqual(await enrich({ ...row, description: patch.description }, context, request), {});
+});

@@ -100,13 +100,21 @@ async function extract($, section, identify = classify) {
   const root = missions ? $('.entry-content').first() : $('.mw-parser-output');
   const headings = root.find('h2,h3,h4').slice(0, 60).toArray();
   const names = headings.map(el => clean($(el)).slice(0, 120));
-  const matches = await identify(names, section);
+  const chapterGuide = missions && /walkthrough all chapters$/.test(normalize(clean($('h1').first())));
+  const matches = chapterGuide ? names.map(name => /^(?:chapter select|chapter selection|all chapters|chapters? list)$/i.test(name))
+    : await identify(names, section);
   const rows = new Map();
+  let allowUnheadedList = chapterGuide;
   let active = 0;
   let chapter = '';
-  for (const el of root.find('h2,h3,h4,ol,ul').toArray()) {
+  for (const el of root.find(missions ? 'h2,h3,h4,p,ol,ul' : 'h2,h3,h4,ol,ul').toArray()) {
     const node = $(el);
+    if (node.is('p')) {
+      if (/^more guides/i.test(clean(node))) break;
+      continue;
+    }
     if (node.is('h2,h3,h4')) {
+      allowUnheadedList = false;
       const i = headings.indexOf(el);
       if (i < 0) break;
       const level = Number(el.name[1]);
@@ -119,7 +127,7 @@ async function extract($, section, identify = classify) {
       } else if (active) chapter = names[i];
       continue;
     }
-    if (!active || node.parents('li,nav').length || (node.parents('table').length && !node.closest('table.wikitable').length)) continue;
+    if ((!active && !allowUnheadedList) || node.parents('li,nav').length || (node.parents('table').length && !node.closest('table.wikitable').length)) continue;
     for (const li of node.children('li').toArray()) {
       const entry = $(li);
       const link = entry.find('a[href]').first();
@@ -128,6 +136,7 @@ async function extract($, section, identify = classify) {
         if (!href || !URL.canParse(href, guide)) continue;
         const url = new URL(href, guide);
         const slug = url.pathname.match(/^\/([a-z0-9-]{1,200})\/?$/)?.[1];
+        if (chapterGuide && !active && !/-chapter-\d+(?:-|$)/.test(slug || '')) continue;
         const title = clean(link);
         if (url.origin === guide && slug && title && title.length <= 300 && !rows.has(slug))
           rows.set(slug, { title, chapter, sourcePage: slug, order: rows.size + 1 });
@@ -196,7 +205,7 @@ async function collect(title, section, request = fetch, identify = classify) {
   if (section === 'missions') {
     const slug = normalize(title).replace(/ /g, '-');
     if (!/^[a-z0-9-]{1,160}$/.test(slug)) return;
-    for (const suffix of ['walkthrough', 'full-walkthrough-all-story-missions', 'full-walkthrough-all-missions']) {
+    for (const suffix of ['walkthrough', 'walkthrough-all-chapters', 'full-walkthrough-all-story-missions', 'full-walkthrough-all-missions']) {
       const listPage = slug + '-' + suffix;
       const url = guide + '/' + listPage + '/';
       const $ = await page(url, request);

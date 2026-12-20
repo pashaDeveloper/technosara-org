@@ -167,8 +167,8 @@ exports.getGames = async (req, res, { storefront = false } = {}) => {
       .skip(skip)
       .limit(limitNum)
       .sort(storefront ? { release_date: -1, _id: -1 } : { createdAt: -1, _id: -1 })
-      .populate({ path: "cover_media_id", select: "url" });
-    if (storefront) gamesQuery.select("title slug id short_description image cover_media_id rating");
+      .populate({ path: "cover_media_id", select: "url thumbnail_url" });
+    if (storefront) gamesQuery.select("title slug id short_description image preview_url cover_media_id rating");
     else gamesQuery
       .populate({ path: "platform_ids", select: "name name_en code" })
       .populate({ path: "developer_ids", select: "name name_fa name_en slug" })

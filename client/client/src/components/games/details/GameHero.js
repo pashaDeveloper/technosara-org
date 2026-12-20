@@ -18,7 +18,7 @@ function PortraitCovers({ game }) {
         alt: `کاور بازی ${game.title}${platformName ? ` برای پلتفرم ${platformName}` : ""}` };
     })
     .filter(cover => cover.src);
-  const original = gameImage(imageUrl(game.detail_poster) ? game.detail_poster : game.image, game.image);
+  const original = gameImage(imageUrl(game.detail_poster) ? game.detail_poster : game.image, game.preview_url || game.image);
   const covers = [
     ...(original.src ? [{ ...original, id: "original", thumbnail: original.src, alt: `کاور اصلی بازی ${game.title}` }] : []),
     ...platformCovers,
@@ -139,7 +139,7 @@ export default function GameHero({ game, children }) {
     <div className="edge-game-body">
       <div aria-hidden="true" className={`edge-hero-art ${banner ? "" : "edge-empty-banner"}`}>
         {banner && <div ref={artworkRef} className="edge-hero-image">
-          <ProgressiveGameImage src={banner} preview={preview} alt="" />
+          <ProgressiveGameImage priority src={banner} preview={preview} alt="" />
         </div>}
       </div>
       {children}

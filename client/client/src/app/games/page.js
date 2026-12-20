@@ -86,7 +86,7 @@ export default function Games() {
               <p role="status" className="rounded-xl border p-8 text-center text-sm">بازی‌ای پیدا نشد.</p>
             ) : (
               <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-3">
-                {games.currentData.data.map((game) => <GameCard key={game._id} game={game} />)}
+                {games.currentData.data.map((game, index) => <GameCard priority={index < 4} key={game._id} game={game} />)}
               </div>
             )}
             {!games.isFetching && pageCount > 1 && (

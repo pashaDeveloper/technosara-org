@@ -1,7 +1,8 @@
+import ProgressiveGameImage from "./ProgressiveGameImage";
 import { useEffect, useId, useRef, useState } from "react";
 import { FiArrowLeft, FiAward, FiChevronLeft, FiChevronRight, FiGrid, FiMonitor, FiUsers } from "react-icons/fi";
 import { FaMedal, FaPlaystation, FaTrophy, FaXbox } from "react-icons/fa";
-import { formatNumber, imageUrl } from "./gameDetailMedia";
+import { formatNumber, gameImage, imageUrl } from "./gameDetailMedia";
 
 const grades = { platinum: "پلاتین", gold: "طلا", silver: "نقره", bronze: "برنز", standard: "Gamerscore" };
 const providers = { playstation: "PlayStation", xbox: "Xbox", steam: "Steam" };
@@ -95,7 +96,7 @@ function GameResources({ rows, trophies, gameTitle }) {
         {!count && <span className="sr-only">{trophies ? "تروفی ثبت نشده است." : "محتوای اضافه‌ای ثبت نشده است."}</span>}
         <ul aria-hidden={count === 0 || undefined}>
           {count ? items.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((item) => {
-            const src = imageUrl(item.image || item.icon_url);
+            const { src, preview } = gameImage(item.image || item.icon_url, null, item);
             const title = item.title_fa || item.name_fa || item.title || item.name;
             const description = item.description_fa || item.short_description || item.description;
             const grade = platform === "playstation" ? grades[item.achievement_type] : null;
@@ -104,7 +105,7 @@ function GameResources({ rows, trophies, gameTitle }) {
             return (
               <li className="edge-resource-row" key={item._id}>
                 <span className="edge-resource-badge" aria-hidden="true">
-                  {src ? <img src={src} alt={trophies ? "" : `تصویر بستهٔ الحاقی ${title || ""} برای بازی ${gameTitle}`.replace(/\s+/g, " ")} loading="lazy" /> : trophies ? <FiAward /> : "DLC"}
+                  {src ? <ProgressiveGameImage fill src={src} preview={preview} alt={trophies ? "" : `تصویر بستهٔ الحاقی ${title || ""} برای بازی ${gameTitle}`.replace(/\s+/g, " ")} loading="lazy" /> : trophies ? <FiAward /> : "DLC"}
                 </span>
                 {trophies ? (
                   <div className="edge-resource-copy">

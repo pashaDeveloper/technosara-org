@@ -35,7 +35,7 @@
   overflow: hidden;
   background: #e5e7eb;
 }
-.game-detail .edge-progressive-image .edge-image-preview {
+.game-detail .edge-progressive-image .edge-image-preview.blur-md {
   position: absolute;
   inset: 0;
   width: 100%;

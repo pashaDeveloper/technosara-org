@@ -34,13 +34,16 @@ function storeProviders(...values) {
 }
 const grades = { bronze: 'برنز', silver: 'نقره', gold: 'طلا', platinum: 'پلاتین', standard: 'اچیومنت' };
 const trophyPlatforms = [['playstation', 'PlayStation', FaPlaystation], ['xbox', 'Xbox', FaXbox]];
-export default forwardRef(function GameTrophies({ title, officialStores, offers, apiStores = [], gameId, disabled, onBusyChange, autoFetch = true, storedLists = [], onPreviewChange }, ref) {
+export default forwardRef(function GameTrophies({ title, xboxProductId, officialStores, offers, apiStores = [], gameId, disabled, onBusyChange, autoFetch = true, storedLists = [], onPreviewChange }, ref) {
   const [find] = useFindTrophyGamesMutation(), [preview] = usePreviewBaseTrophiesMutation(), [importTrophies] = useImportBaseTrophiesMutation();
   const [lists, setLists] = useState([]), [busy, setBusy] = useState(false), [errors, setErrors] = useState([]), [saved, setSaved] = useState({});
   const [reload, setReload] = useState(0);
   const [importing, setImporting] = useState({});
   const [failedLists, setFailedLists] = useState({});
   const [selectedPlatform, setSelectedPlatform] = useState(null);
+  useEffect(() => {
+    if (xboxProductId) setSelectedPlatform('xbox');
+  }, [xboxProductId]);
   const tabId = useId();
   const platformLists = {
     playstation: lists.filter(list => list.provider !== 'openxbl'),
@@ -61,6 +64,11 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
   const listComplete = list => Boolean(list.total && list.trophies.every(trophy => trophyStatus(list, trophy).complete));
   const status = useTrophyServiceStatusQuery(undefined, { skip: !autoFetch && !reload, refetchOnMountOrArgChange: true });
   const [manualNpwr, setManualNpwr] = useState(''), [manualError, setManualError] = useState('');
+  const [xboxInput, setXboxInput] = useState(null);
+  const [xboxChoices, setXboxChoices] = useState([]);
+  const xboxCode = xboxInput ?? xboxProductId ?? '';
+  const xboxReady = !disabled && !busy && !isImporting && /^[A-Z0-9]{12}$/.test(xboxCode);
+  useEffect(() => { setXboxInput(null); setXboxChoices([]); }, [title, gameId, xboxProductId]);
   const manualAttempt = useRef('');
   const version = useRef(0), requests = useRef(new Set());
   const sourceKey = JSON.stringify([officialStores, offers, apiStores]);
@@ -142,19 +150,39 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
     }, 700);
     return () => { clearTimeout(timer); ++version.current; abort(); };
   }, [title, sourceKey, providersKey, reload, gameId, find, preview, autoFetch]);
-  async function loadManual() {
+  async function searchXbox() {
+    if (!xboxReady) return;
+    const current = version.current;
+    setBusy(true); setManualError(''); setXboxChoices([]);
+    const request = find({ provider: 'openxbl', manual: true, product_id: xboxCode });
+    requests.current.add(request);
+    try {
+      const { data } = await request.unwrap();
+      if (current !== version.current) return;
+      setXboxChoices(data);
+      if (!data.length) setManualError('برای این شناسه مجموعهٔ اچیومنت کنسولی پیدا نشد.');
+    } catch (error) {
+      if (current === version.current) setManualError(message(error));
+    } finally {
+      requests.current.delete(request);
+      if (current === version.current) setBusy(false);
+    }
+  }
+  async function loadManual(choice) {
+    const provider = choice ? 'openxbl' : 'psn';
     const current = version.current;
     setBusy(true); setManualError('');
-    const request = preview({ provider: 'psn', manual: true, ppid: `NPWR-${manualNpwr}` });
+    const request = preview(choice ? { provider, manual: true, product_id: choice.product_id, ppid: choice.ppid, platform: choice.platforms[0] } : { provider, manual: true, ppid: `NPWR-${manualNpwr}` });
     requests.current.add(request);
     try {
       const response = await request.unwrap();
       if (current !== version.current) return;
-      const incoming = (response.data.sets || [response.data]).map(list => ({ ...list, provider: 'psn', key: `psn:${list.ppid}:${list.platform}` }));
+      const incoming = (response.data.sets || [response.data]).map(list => ({ ...list, provider, key: `${provider}:${list.ppid}:${list.platform}` }));
+      setSelectedPlatform(choice ? 'xbox' : 'playstation');
       const keys = new Set(incoming.map(list => list.key));
       setLists(previous => [...previous.filter(row => !keys.has(row.key)), ...incoming]);
       setSaved(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !keys.has(key))));
-      setErrors(previous => previous.filter(error => !error.startsWith('psn:') && !error.startsWith('برای دریافت تروفی،')));
+      setErrors(previous => previous.filter(error => !error.startsWith(provider + ':') && !error.startsWith('برای دریافت تروفی،')));
       for (const list of incoming) await persistList(list, current);
     } catch (error) {
       if (current === version.current) { setManualError(message(error)); notifyImport('تروفی', message(error)); }
@@ -206,6 +234,26 @@ export default forwardRef(function GameTrophies({ title, officialStores, offers,
           setManualNpwr(event.target.value.trim().toUpperCase().replace(/^NPWR-?/, '').replace(/[^0-9_]/g, ''));
         }} placeholder="09988" maxLength={12} disabled={disabled || busy || isImporting} className="min-w-0 w-full border-0 bg-transparent p-2 focus:ring-inset" />
       </div>
+      <label htmlFor="manual-xbox-product" className="block font-medium">شناسهٔ محصول Xbox</label>
+      <div className="flex gap-2">
+        <input id="manual-xbox-product" dir="ltr" value={xboxCode} placeholder="9NH18TKPS522"
+          disabled={disabled || busy || isImporting} className="min-w-0 flex-1 rounded-lg border p-2 dark:bg-slate-900"
+          onChange={event => {
+            setXboxInput(event.target.value.trim().toUpperCase());
+            setXboxChoices([]); setManualError('');
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Enter') { event.preventDefault(); void searchXbox(); }
+          }} />
+        <button type="button" disabled={!xboxReady} onClick={searchXbox}
+          className="rounded-lg bg-emerald-700 px-3 text-white disabled:opacity-50">جست‌وجوی اچیومنت</button>
+      </div>
+      {xboxCode && !/^[A-Z0-9]{12}$/.test(xboxCode) && <p className="text-xs">شناسه باید ۱۲ حرف یا رقم انگلیسی باشد.</p>}
+      {xboxChoices.length > 0 && <p>برای دریافت و ثبت اچیومنت‌ها، بازی را انتخاب کنید.</p>}
+      {xboxChoices.map(choice => <button key={choice.ppid} type="button" disabled={!xboxReady}
+        onClick={() => loadManual(choice)} className="block w-full rounded-lg border p-2 text-start hover:border-emerald-600">
+        <bdi>{choice.title}</bdi> · <bdi>{choice.ppid}</bdi>
+      </button>)}
       {manualError && <p role="alert" className="text-xs text-red-600">{manualError}</p>}
     </div>
     {busy && <p role="status" className="text-sm text-slate-500">در حال دریافت خودکار نسخه‌ها و تروفی‌ها…</p>}

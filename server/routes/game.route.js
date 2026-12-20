@@ -192,7 +192,7 @@ router.post('/:id/dlc/import', verify, authorize('superAdmin', 'admin'), async (
 router.post('/store-descriptions', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   try {
     const service = require('../services/storeDescriptions.service');
-    const data = req.body.suggest === true ? await service.suggestTitles(req.body.title) : await service.resolveDescription(req.body);
+    const data = req.body.suggest === true ? await service.suggestTitles(req.body.title, fetch, { includeSteam: req.body.includeSteam === true }) : await service.resolveDescription(req.body);
     res.json({ data });
   }
   catch (error) {
@@ -205,6 +205,11 @@ router.get(
   "/all",
   gameController.getGameOptions,
 );
+router.get('/image-preview', require('../services/gamePreview.service').serve);
+const editions = require('../services/gameEditions.service');
+router.post('/editions/discover', verify, authorize('superAdmin','admin'), editions.search);
+router.get('/:id/editions', verify, authorize('superAdmin','admin'), editions.list);
+router.post('/:id/editions', verify, authorize('superAdmin','admin'), editions.save);
 router.get('/storefront', (req, res) => require('../services/game.service').getGames(req, res, { storefront: true }));
 router.get('/storefront/filters', async (req, res, next) => {
   try { res.json({ data: await require('../services/game.service').getStorefrontFilters() }); }

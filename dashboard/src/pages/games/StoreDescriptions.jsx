@@ -1,3 +1,4 @@
+import StoreTitleSearch from './StoreTitleSearch';
 import React, { useEffect, useRef, useState } from 'react';
 import { nabApi } from '../../services/nab';
 import { useTranslateTextMutation } from '../../services/translation/translationApi';
@@ -26,8 +27,8 @@ export default function StoreDescriptions({ title, officialStores, offers, selec
     return () => { ++generation.current; };
   }, [title, officialStores, offers, selectedXboxUrl]);
   const urls = [...links(officialStores), ...links(offers)];
-  async function load(provider) {
-    const selectedUrl = provider === 'xbox' ? selectedXboxUrl : '';
+  async function load(provider, url) {
+    const selectedUrl = url || (provider === 'xbox' ? selectedXboxUrl : '');
     const source = selectedUrl ? { url: selectedUrl } : { url: sourceUrl(provider, urls), title };
     const version = ++generation.current;
     setLoading(provider);
@@ -51,6 +52,9 @@ export default function StoreDescriptions({ title, officialStores, offers, selec
     } finally { if (version === generation.current) setLoading(''); }
   }
   return <div className="flex shrink-0 justify-end" aria-busy={Boolean(loading)}><div dir="ltr" className="inline-flex overflow-hidden rounded-full">
+    <StoreTitleSearch compact includeSteam query={title} fetchGame={fetchDescription} disabled={disabled || Boolean(loading)}
+      label={fieldKey === 'description' ? 'جست‌وجوی بازی برای توضیحات کامل' : 'جست‌وجوی بازی برای خلاصه'}
+      onApply={item => load(item.provider, item.url)} />
     {[['xbox', 'Xbox', FaXbox], ['steam', 'Steam', FaSteam], ['sony', 'PlayStation', FaPlaystation]].map(([provider, label, Icon]) => <button
       key={provider} type="button" title={label} aria-label={`دریافت ${fieldKey === 'description' ? 'توضیحات کامل' : 'توضیح کوتاه'} از ${label}`}
       disabled={disabled || Boolean(loading)} onClick={() => load(provider)}
