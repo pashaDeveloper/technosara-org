@@ -25,7 +25,7 @@ export async function translateMissions(rows, request, active, progress) {
         for (let attempt=0; attempt<2 && active(); attempt++) {
           try {
             value = (await request(text))?.trim();
-            break;
+            if (value && persian(value)) break;
           } catch (error) {
             if (attempt || [400,401,403,429].includes(error?.status)) break;
             await new Promise(resolve => setTimeout(resolve, 600));

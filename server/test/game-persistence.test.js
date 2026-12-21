@@ -6,6 +6,40 @@ const characterRecords=require('../services/gameProtagonistRecords.service');
 const autosave=require('../services/gameAutosave.service');
 const recovery=require('../services/gameRecovery.service');
 const id='507f1f77bcf86cd799439011';
+test('mission save keeps failed sources and retries only pending images on the next save', async t => {
+  const game = new Game({ _id: id, title: 'Game', slug: 'game' });
+  let written;
+  t.mock.method(Game, 'findById', async () => game);
+  t.mock.method(Game, 'updateOne', async (_, update) => { written = update.$set; });
+  const base = 'https://www.powerpyx.com/wp-content/uploads/';
+  const missions = ['ok', 'offline', 'upload'].map((title, i) => ({
+    title, order: i + 1, imageUrl: base + title + '.jpg', description: 'توضیح',
+  }));
+  let retry = false;
+  const requests = [];
+  t.mock.method(global, 'fetch', async url => {
+    requests.push(url.href);
+    if (!retry && url.href.includes('offline')) return new Response(null, { status: 404 });
+    return new Response(url.href, { headers: { 'content-type': 'image/jpeg' } });
+  });
+  t.mock.method(require('../utils/imageUpload'), 'createClients', () => ({
+    cloudinary: { put: async (_, buffer) => {
+      if (!retry && buffer.toString().endsWith('/upload.jpg')) throw Error('upload failed');
+      return { url: 'https://res.cloudinary.com/test/image/upload/' + buffer.toString().split('/').pop() };
+    } },
+  }));
+  const first = await autosave.save(id, { missions });
+  assert.equal(first.pendingImages, 2);
+  assert.deepEqual(written.missions, first.missions);
+  assert.match(first.missions[0].imageUrl, /cloudinary/);
+  assert.deepEqual(first.missions.slice(1), missions.slice(1));
+  retry = true;
+  requests.length = 0;
+  const second = await autosave.save(id, { missions: first.missions });
+  assert.equal(second.pendingImages, undefined);
+  assert.equal(requests.length, 2);
+  assert.ok(written.missions.every(row => row.imageUrl.includes('cloudinary')));
+});
 test('autosave persists metadata, sizes and capabilities without publishing a draft',async t=>{
   const existing=new Game({title:'Game',slug:'game',auto_draft:true,publication_status:'draft',platform_ids:[id]});
   let saved;

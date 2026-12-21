@@ -1,20 +1,14 @@
 const { createHash } = require('node:crypto');
 const imageUpload = require('../utils/imageUpload');
 
-const wikiPaths = new Map([
-  ['/ghostoftsushima/images/', 'https://ghostfranchise.fandom.com/'],
-  ['/reddead/images/', 'https://reddead.fandom.com/'],
-  ['/witcher/images/', 'https://witcher.fandom.com/'],
-]);
+const { fandomImage } = require('../utils/gameCharacterImageSources');
 
 function imageSource(value) {
   if (typeof value !== 'string' || value.length > 2000) return null;
   const url = URL.canParse(value) && new URL(value);
   if (!url || url.username || url.password) return null;
   if (url.origin === 'https://static.wikia.nocookie.net') {
-    for (const [path, referer] of wikiPaths) {
-      if (url.pathname.startsWith(path)) return { url, headers: { referer } };
-    }
+    return fandomImage(value);
   }
   if (url.origin === 'https://www.powerpyx.com' && url.pathname.startsWith('/wp-content/uploads/')) {
     return { url };
@@ -29,7 +23,21 @@ function imageSource(value) {
 }
 
 async function download({ url, headers }, maxBytes = 5 * 1024 * 1024) {
-  const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
+  const signal = AbortSignal.timeout(10000);
+  try {
+    return await fetchImage(url, headers, maxBytes, signal);
+  } catch (error) {
+    if (signal.aborted || error.status === 413 || !fandomImage(url.href) || !url.pathname.includes('/revision/')) throw error;
+    const original = new URL(url);
+    original.pathname = original.pathname.split('/revision/')[0];
+    original.search = '';
+    if (!fandomImage(original.href)) throw error;
+    return fetchImage(original, headers, maxBytes, signal);
+  }
+}
+
+async function fetchImage(url, headers, maxBytes, signal) {
+  const response = await fetch(url, { headers, redirect: 'error', signal });
   const type = response.headers.get('content-type')?.split(';')[0];
   if (!response.ok || !response.body || !/^image\/(?:webp|png|jpeg|gif|avif)$/i.test(type || '')) {
     await response.body?.cancel();
@@ -39,7 +47,7 @@ async function download({ url, headers }, maxBytes = 5 * 1024 * 1024) {
   let bytes = 0;
   for await (const chunk of response.body) {
     bytes += chunk.length;
-    if (bytes > maxBytes) throw new Error('Image exceeds the download limit');
+    if (bytes > maxBytes) throw Object.assign(new Error('Image exceeds the download limit'), { status: 413 });
     chunks.push(chunk);
   }
   return { buffer: Buffer.concat(chunks), type };
@@ -52,21 +60,23 @@ async function storeMissionImages(gameId, missions) {
   async function store(mission) {
     const source = imageSource(mission?.imageUrl);
     if (!source) return mission;
-    cloudinary ||= imageUpload.createClients('cloudinary').cloudinary;
     const sourceUrl = source.url.href;
     if (!uploads.has(sourceUrl)) {
       uploads.set(sourceUrl, (async () => {
         try {
+          cloudinary ||= imageUpload.createClients('cloudinary').cloudinary;
           const { buffer, type } = await download(source);
           const hash = createHash('sha256').update(buffer).digest('hex');
           const { url } = await cloudinary.put(`games/story-missions/${gameId}/${hash}`, buffer, type);
           return url;
-        } catch (cause) {
-          throw Object.assign(new Error('Could not store story mission image', { cause }), { status: 502 });
+        } catch {
+          // Keep the approved source URL so a later save can retry this image.
+          return null;
         }
       })());
     }
-    return { ...mission, imageUrl: await uploads.get(sourceUrl) };
+    const storedUrl = await uploads.get(sourceUrl);
+    return storedUrl ? { ...mission, imageUrl: storedUrl } : mission;
   }
   const result = [];
   for (let index = 0; index < missions.length; index += 5) {

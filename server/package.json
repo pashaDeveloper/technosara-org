@@ -9,6 +9,7 @@
   },
   "scripts": {
     "story:model": "node scripts/install-story-model.cjs",
+    "story:check": "node scripts/check-story-model.cjs",
     "start": "node index.js",
     "dev": "nodemon index.js",
     "check": "node --check index.js && node --check app.js && node --check routes/admin.route.js",

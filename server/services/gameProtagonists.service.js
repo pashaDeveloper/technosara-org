@@ -48,7 +48,7 @@ const gtaWiki = 'https://gta.wiki/api.php';
 const maxBytes = 10 * 1024 * 1024;
 const commonsPath = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
 const imageUrl = name => commonsPath + encodeURIComponent(name);
-const originalUrl = value => /^https:\/\/(?:upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)|gta\.wiki\/images\/(?!thumb\/))/i.test(value || '') || Boolean(value && fandomImage(value));
+const originalUrl = value => /^https:\/\/(?:upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)|gta\.wiki\/images\/(?!thumb\/|Wiki\.png\b|Logo-))/i.test(value || '') || Boolean(value && fandomImage(value));
 const supportedImage = /^image\/(?:jpeg|png|webp|gif|avif)$/i;
 async function lookup(title, request = fetch, { skipImages = false } = {}) {
   const source = rosterSource(title);

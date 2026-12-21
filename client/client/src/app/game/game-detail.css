@@ -83,9 +83,22 @@
 .game-detail .edge-loading-block {
   background: #e5e7eb;
 }
+.game-detail .edge-mission-card .edge-loading-block {
+  z-index: 1;
+  background: #dce1e7;
+  pointer-events: none;
+}
+@keyframes mission-image-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .game-detail .edge-loading-block {
     animation: pulse 2s ease-in-out infinite;
+  }
+  .game-detail .edge-mission-card .edge-loading-block {
+    background: linear-gradient(105deg, #dce1e7 35%, #f8fafc 50%, #dce1e7 65%) 100% 0 / 220% 100%;
+    animation: mission-image-shimmer 1.4s linear infinite;
   }
 }
 .game-detail .edge-hero-art:after {

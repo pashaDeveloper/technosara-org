@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {translateMissions,untranslatedMission} from '../src/pages/games/missionTranslation.js';
 const run=(rows,request)=>translateMissions(rows,request,()=>true,()=>{});
+test('retries a translation that returned the English title unchanged', async () => {
+  let calls = 0;
+  const [row] = await run([{title: 'VC Baby'}], async text => ++calls === 1 ? text : 'نوزاد وایس سیتی');
+  assert.equal(row.title, 'نوزاد وایس سیتی');
+  assert.equal(calls, 2);
+});
 test('numbered chapters, duplicate descriptions and Persian edits',async()=>{
   let calls=0;
   const rows=await run([{title:'Chapter 16',description:'Go home',sourcePage:'abc'},{title:'عنوان من',description:'Go home',chapter:'Act 2'}],async()=>{calls++;return 'به خانه برو';});

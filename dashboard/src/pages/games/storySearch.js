@@ -28,6 +28,21 @@ export function storyDescription(section, row) {
   return /\p{Script=Arabic}/u.test(text || '') ? text : '';
 }
 
+export async function reviewStoryRows(section, rows, review) {
+  const kept = [];
+  for (let start = 0; start < rows.length; start += 24) {
+    const batch = rows.slice(start, start + 24);
+    const names = batch.map(row => (section === 'missions' ? row.title : row.name).slice(0, 80));
+    const { exclude } = await review(names);
+    kept.push(...batch.filter((_, i) => !exclude.includes(i)));
+  }
+  return kept;
+}
+
+export function storyFormRows(rows) {
+  return rows.map(({ generated, unverified, ...row }) => row);
+}
+
 export function storyMatch(section, list, row) {
   const [id, name] = section === 'missions' ? ['sourcePage', 'title'] : ['id', 'name'];
   return list.find(item => row[id] && item[id] === row[id]) ||

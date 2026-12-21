@@ -105,6 +105,7 @@ router.post('/wiki-images', ...admins, async (req, res, next) => {
       const source = images.get(aliases.get(normalized) || normalized);
       if (!source || !URL.canParse(source)) return [];
       const image = new URL(source);
+      if (isGta && /^\/images\/(?:Wiki\.png\b|Logo-)/i.test(image.pathname)) return [];
       return image.origin === imageOrigin && image.pathname.startsWith(imagePath)
         ? [[page, image.href]] : [];
     }));
@@ -129,25 +130,11 @@ router.get('/image', async (req, res) => {
   const source = typeof url === 'string' && url.length <= 2000 && require('../utils/gameCharacterImageSources').characterImageSource(url);
   if (!source) return res.sendStatus(400);
   try {
-    const response = await fetch(source.url, {
-      headers: source.headers, redirect: 'error', signal: AbortSignal.timeout(10000),
-    });
-    const type = response.headers.get('content-type');
-    if (!response.ok || !response.body || !/^image\/(?:webp|png|jpeg|gif|avif)$/i.test(type || '')) {
-      await response.body?.cancel();
-      return res.sendStatus(502);
-    }
-    let size = 0;
-    const chunks = [];
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > 10 * 1024 * 1024) return res.sendStatus(502);
-      chunks.push(chunk);
-    }
+    const { buffer, type } = await require('../services/gameMissionImages.service').download(source, 10 * 1024 * 1024);
     res.set({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-    return res.send(Buffer.concat(chunks));
-  } catch {
-    return res.sendStatus(502);
+    return res.send(buffer);
+  } catch (error) {
+    return res.sendStatus(error.status === 413 ? 413 : 502);
   }
 });
 

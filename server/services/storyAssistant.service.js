@@ -77,9 +77,13 @@ async function namesFromText(input, recognize) {
       if (/^\p{Lu}[\p{L} '-]{2,55}$/u.test(name) && new RegExp('\\b' + name + '\\b', 'u').test(part)) names.add(name);
     }
   }
+  // Recover split person tags only when the full name appears in the source.
+  for (const match of text.matchAll(/\b(\p{Lu}\p{L}+)\s+(?:(\p{Lu}\.)\s+)?(\p{Lu}\p{L}+)\b/gu)) {
+    if (names.has(match[1]) && (names.has(match[3]) || match[2])) names.add(match[0]);
+  }
   return [...names].filter(name => ![...names].some(other => other !== name && other.split(' ').includes(name)))
     .map(name => {
-      const description = text.split(/(?<=[.!?])\s+/).find(sentence => sentence.includes(name) &&
+      const description = text.split(/(?<!\b[A-Z]\.)(?<=[.!?])\s+/).find(sentence => sentence.includes(name) &&
         sentence.length < 380 && /[.!?]$/.test(sentence));
       return { name, role: 'character', id: 'manual-' + randomUUID(), ...(description && { description }) };
     });
@@ -203,6 +207,8 @@ async function careerCharacters(request) {
 async function collect(title, section, request = fetch, identify = classify) {
   const cleanTitle = title.replace(/[™®©]/g, '').trim();
   if (section === 'missions') {
+    const wikiList = await require('./storyWiki.service').findChapters(cleanTitle, request).catch(() => null);
+    if (wikiList) return wikiList;
     const slug = normalize(title).replace(/ /g, '-');
     if (!/^[a-z0-9-]{1,160}$/.test(slug)) return;
     for (const suffix of ['walkthrough', 'walkthrough-all-chapters', 'full-walkthrough-all-story-missions', 'full-walkthrough-all-missions']) {

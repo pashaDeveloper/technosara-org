@@ -37,7 +37,7 @@ function characterImageUrl(src) {
 
 function missionImageUrl(value) {
   if (typeof value !== 'string') return '';
-  if (/^https:\/\/static\.wikia\.nocookie\.net\/(?:ghostoftsushima|reddead|witcher)\/images\//.test(value)) {
+  if (/^https:\/\/static\.wikia\.nocookie\.net\/[a-z][a-z0-9-]{0,62}\/images\//.test(value)) {
     return (process.env.NEXT_PUBLIC_BASE_URL || '/api').replace(/\/$/, '') +
       '/games/missions/source/image?url=' + encodeURIComponent(value);
   }
@@ -186,7 +186,7 @@ export default function GameDetail() {
                     <ol className="space-y-2">
                       {game.missions.map(mission => <li key={mission.sourcePage || mission.order} className="edge-mission-card flex items-start gap-3 rounded-[10px] border bg-red-50 px-4 py-2.5">
                         {missionImageUrl(mission.imageUrl) &&
-                          <ProgressiveGameImage src={missionImageUrl(mission.imageUrl)} preview={storyImagePreview(mission.imageUrl)}
+                          <ProgressiveGameImage key={mission.imageUrl} retryable src={missionImageUrl(mission.imageUrl)} preview={storyImagePreview(mission.imageUrl)}
                             alt={`تصویر مرحلهٔ ${mission.title || mission.order || "داستانی"} از بازی ${game.title}`} loading="lazy" skeleton className="edge-story-image h-14 w-20 shrink-0 rounded-lg" />}
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-[var(--ink-3)]">{[mission.chapter, mission.order].filter(value => value != null && value !== "").join(" · ")}</p>

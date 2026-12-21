@@ -34,8 +34,7 @@ const fandomCommunities = new Map([
 const storedImageUrl = new RegExp(
   '^https://(?:commons\\.wikimedia\\.org/wiki/Special:FilePath/|upload\\.wikimedia\\.org/wikipedia/commons/|' +
   'drop-assets\\.ea\\.com/images/|www\\.thesmackdownhotel\\.com/images/|' +
-  'gta\\.wiki/images/|static\\.wikia\\.nocookie\\.net/(?:' + [...fandomCommunities.keys()].join('|') +
-  ')/images/|res\\.cloudinary\\.com/[^/]+/image/upload/)',
+  'gta\\.wiki/images/|static\\.wikia\\.nocookie\\.net/[a-z][a-z0-9-]{0,62}/images/|res\\.cloudinary\\.com/[^/]+/image/upload/)',
 );
 
 function fandomImage(value) {
@@ -43,7 +42,8 @@ function fandomImage(value) {
   const url = new URL(value);
   if (url.origin !== 'https://static.wikia.nocookie.net' || url.username || url.password) return null;
   const [, community, section] = url.pathname.split('/');
-  const wiki = fandomCommunities.get(community);
+  const wiki = fandomCommunities.get(community) ||
+    (/^[a-z][a-z0-9-]{0,62}$/.test(community) && /^\/[^/]+\/images\/[\da-f]\/[\da-f]{2}\/[^/]+\.(?:jpg|jpeg|webp|png|gif|avif)(?:\/revision\/|$)/i.test(url.pathname) && community);
   if (!wiki || section !== 'images') return null;
   url.searchParams.set('format', 'original');
   return { url, headers: { referer: `https://${wiki}.fandom.com/` } };

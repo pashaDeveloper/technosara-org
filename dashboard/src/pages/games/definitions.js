@@ -60,7 +60,7 @@ export const definition = { fields: [
 ] };
 export const gameSteps = [
   { title: 'مشخصات بازی', description: 'عنوان، تصویر کاور و توضیحات معرفی بازی را بررسی و تکمیل کنید.', fields: ['title', 'slug', 'alternate_titles', 'image', 'short_description', 'description'] },
-  { title: 'تصاویر و ویدئوها', description: 'تصاویر و ویدئوها را بررسی کنید و موارد اضافی را حذف کنید.', fields: ['gameplay', 'trailer', 'screenshots', 'videos', 'twitch_videos'] },
+  { title: 'تصاویر و ویدئوها', description: 'تصاویر و ویدئوها را بررسی کنید و موارد اضافی را حذف کنید.', fields: ['gameplay', 'trailer', 'screenshots'] },
   { title: 'انتشار و شرکت‌ها', description: 'اطلاعات انتشار، سازنده و ناشر بازی.', fields: ['publication_status', 'status', 'release_date', 'official_website', 'developer_ids', 'publisher_ids'] },
   { title: 'دسته‌بندی', description: 'می‌توانید چند ژانر، حالت و سری انتخاب کنید.', fields: ['platform_ids', 'tags', 'theme_ids', 'genre_ids', 'game_mode_ids', 'game_series_ids'] },
 ];

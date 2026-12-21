@@ -1,6 +1,6 @@
 const Game = require('../models/game.model');
 const gameDownloads = require('./gameDownload.service');
-const { storeMissionImages } = require('./gameMissionImages.service');
+const { storeMissionImages, imageSource } = require('./gameMissionImages.service');
 const characterRecords = require('./gameProtagonistRecords.service');
 const fields = new Set(['missionSource', 'missions', 'status', 'release_date', 'official_website', 'developer_ids', 'publisher_ids', 'platform_ids', 'genre_ids', 'theme_ids', 'tags', 'game_mode_ids', 'game_series_ids', 'feature_ids', 'alternate_titles', 'short_description', 'description', 'storage_sizes', 'download_links', 'xbox_download_links', 'playstation_download_links', 'pc_requirements', 'platform_capabilities', 'capability_status', 'has_persian_subtitles', 'has_dubbing', 'has_game_pass', 'has_ps_plus', 'image', 'detail_banner', 'detail_banner_mirrored', 'detail_poster', 'detail_gif', 'screenshots', 'videos', 'gameplay', 'trailer', 'gameplay_videos', 'trailers', 'video_source_keys', 'micro_trailer', 'twitch_videos', 'platform_covers', 'cover_media_id', 'official_stores', 'console_api_stores', 'playstation_product_id', 'xbox_product_id', 'offers']);
 async function save(id, input) {
@@ -37,7 +37,9 @@ async function save(id, input) {
   if (Object.keys(updates).length) await Game.updateOne({ _id: id }, { $set: updates }, { runValidators: true });
   await characterRecords.save(existing._id, protagonists);
   await gameDownloads.save(id, downloads);
+  const pendingImages = updates.missions?.filter(row => imageSource(row?.imageUrl)).length;
   return { saved: true, ...(updates.missions !== undefined && { missions: updates.missions }),
+    ...(pendingImages && { pendingImages }),
     ...(protagonists !== undefined && { protagonists }) };
 }
 module.exports = { save, fields };
