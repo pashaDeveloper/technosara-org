@@ -43,7 +43,7 @@ const Header = () => {
             <Categories />
           </div>
         </div>
-        <div className="flex flex-row items-center gap-x-0 md:gap-x-2 relative">
+        <div className="flex flex-row items-center gap-x-2 relative">
           <SearchFilter />
           <Auth />
           <MyCart />

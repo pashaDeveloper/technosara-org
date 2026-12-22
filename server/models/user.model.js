@@ -10,7 +10,7 @@ const schema = new mongoose.Schema({
     trim: true,
     maxlength: 100
   },
-  phone: { type: String, unique: true, sparse: true, match: /^09[0-9]{9}$/ },
+  phone: { type: String, match: /^09[0-9]{9}$/ },
   email: {
     type: String,
     required: true,
@@ -36,6 +36,11 @@ const schema = new mongoose.Schema({
   }
 }, {
   timestamps: true
+});
+schema.index({ phone: 1 }, {
+  name: 'unique_user_phone',
+  unique: true,
+  partialFilterExpression: { phone: { $type: 'string' } },
 });
 schema.pre('save', async function () {
   if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 12);
