@@ -1,0 +1,98 @@
+/* Temporary palette. Remove the import in layout.js to restore the saved theme. */
+html:root {
+  --orange: #f97316;
+  --orange-ink: #431907;
+  --bg: #fffaf5;
+  --bg-1: #fff7ed;
+  --bg-2: #ffedd5;
+  --bg-3: #ffdfb6;
+  --line: #ffe3c4;
+  --line-2: #fdba74;
+  --accent: var(--orange);
+  --accent-strong: #9a3412;
+  --accent-dim: #ffedd5;
+  --accent-ink: white;
+  --ring: #fed7aa;
+  --focus: #c2410c;
+  --badge: var(--orange);
+}
+body :is(.bg-pink-50,.bg-purple-50,.bg-blue-50,.bg-sky-50,.bg-slate-50) { background-color: var(--bg-1); }
+body :is(.bg-pink-100,.bg-pink-200,.bg-purple-100,.bg-blue-100,[class~="bg-[#f2eaf1]"]) { background-color: var(--bg-2); }
+body :is(.bg-pink-300,.bg-purple-300,[class~="bg-[#d5bed2]"]) { background-color: #fdba74; }
+body :is([class~="border-[#d5bed2]"],.border-pink-200,.border-pink-300) { border-color: var(--line-2); }
+body :is([class~="bg-[#f2eaf1]"],[data-stock-panel]):is(:hover,:focus-within) {
+  background-color: #ffe5c7;
+  border-color: var(--orange);
+}
+body [data-stock-panel] {
+  --stock-border: var(--accent-strong);
+  border-color: var(--line-2);
+  background-color: var(--bg-2);
+}
+body [data-stock-panel] header { color: var(--accent-strong); }
+body [data-stock-panel] header a { background: white; }
+body :is([class~="text-[#7a316f]"],[class~="text-[#5a2969]"],.text-purple-800,.text-purple-900,
+  .text-pink-600,.text-pink-700,.text-pink-800,.text-pink-950,.text-blue-500,.text-sky-600,.text-sky-700) {
+  color: var(--accent-strong);
+}
+body :is(.border-pink-600,.border-purple-900,.border-blue-500) { border-color: var(--orange); }
+body :is(input,textarea,select):focus { border-color: var(--orange) !important; }
+body input { accent-color: var(--orange); }
+body :is(button,a).bg-pink-50:hover { background-color: var(--bg-2); }
+body :is(button,a).bg-pink-50:is([aria-pressed="true"],[aria-current="page"]) {
+  background-color: var(--orange);
+  border-color: var(--orange);
+  color: white;
+}
+body button.bg-pink-50[aria-pressed="true"]:hover { background-color: #c2410c; }
+body :is(.bg-pink-50,.text-pink-800,[class~="text-[#7a316f]"]):focus-visible {
+  outline-color: var(--focus);
+}
+body aside input.accent-pink-600:checked {
+  background-color: var(--orange) !important;
+  border-color: var(--orange) !important;
+}
+body aside input.accent-pink-600:focus { --tw-ring-color: var(--line-2) !important; }
+body [role="tablist"].bg-pink-50 { border-color: var(--bg-1); --tw-ring-color: var(--bg-2); }
+body [role="tablist"] .bg-pink-600 { --tw-shadow-color: #f9731633; }
+body [role="tab"].text-pink-800[aria-selected="true"] { color: white; }
+body :is(.bg-pink-600,.bg-purple-900,.bg-purple-500,button.bg-black,a.bg-black,
+  button.bg-gray-900,button.bg-green-500,button.bg-blue-500) {
+  background-color: var(--orange);
+  color: white;
+  border-color: var(--orange);
+}
+body :is(button,a):is(.bg-pink-600,.bg-purple-900,.bg-purple-500,.bg-black,.bg-gray-900,.bg-green-500,.bg-blue-500) span { color: inherit; }
+body :is(a,button):is(.bg-black,.bg-pink-600,.bg-purple-900,.bg-green-500):hover {
+  background-color: #c2410c;
+  color: white;
+}
+body nav :is(button,a).rounded-secondary, body nav button.border.rounded, body button.rounded-full.bg-white {
+  color: var(--accent-strong);
+  background: var(--bg-2);
+  border-color: var(--line-2);
+}
+body nav :is(button,a).rounded-secondary:hover, body button.rounded-full.bg-white:hover,
+body [class~="hover:bg-pink-50"]:hover { background-color: #fed7aa; }
+body section[aria-roledescription] {
+  --tone: var(--orange) !important;
+}
+body section[aria-roledescription] article [data-pink] { color: var(--orange-ink); }
+body section[aria-roledescription] article :is(h2,strong,p) {
+  color: var(--orange-ink);
+  text-shadow: none;
+}
+body section[aria-roledescription] article a { background: #ad3807; color: white; }
+body section[aria-roledescription] article a:hover { background: #882e0c; }
+body section[aria-roledescription] > button { color: var(--accent-strong); }
+body section[aria-roledescription] > button:last-child { background: #9a3412; color: white; }
+body section[aria-label^="Call of Duty"] { background: linear-gradient(264deg,#f97316,#ac3408); }
+body main[data-dark] { --accent: var(--orange); }
+body main[data-dark="false"] h1 span { color: var(--orange-ink); }
+body main[data-dark="true"] h1 span { color: #ffedd5; }
+body main[data-dark="false"] { --sky: #fff3e4; --sea: #ffd5aa; --line: #fed7aa; }
+body main[data-dark="true"] { --sky: #27170e; --sea: #47230d; --surface: #281e18; --line: #714427; }
+body main[data-dark] svg use:not(:last-child) { fill: #f9731640; }
+body main[data-dark] form > button:disabled,
+body main[data-dark] form > button:not([type="button"]) { background: var(--orange); color: white; }
+body main[data-dark] form > button:not([type="button"]):hover { background: #c2410c; color: white; }

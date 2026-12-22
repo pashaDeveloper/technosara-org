@@ -20,14 +20,10 @@ import Container from "../Container";
 import Image from "next/image";
 import Categories from "./Categories";
 import Auth from "./Auth";
-import Dashboard from "@/components/icons/Dashboard";
 import SearchFilter from "./SearchFilter";
 import MyCart from "./MyCart";
-import { useSelector } from "react-redux";
 
 const Header = () => {
-  const user = useSelector((state) => state?.auth?.user);
-
   return (
     <Container className="">
       <nav className="rounded-xl py-1 md:px-4 md:py-2 flex flex-row flex-wrap items-center gap-y-1 justify-between">
@@ -48,15 +44,6 @@ const Header = () => {
           </div>
         </div>
         <div className="flex flex-row items-center gap-x-0 md:gap-x-2 relative">
-          {user && Object?.keys(user)?.length > 0 && (
-            <button
-              aria-label="داشبورد"
-              className="flex h-10 w-10 aspect-square shrink-0 items-center justify-center p-2 rounded-secondary hover:bg-slate-100 transition-colors"
-              onClick={() => window.open("/dashboard", "_self")}
-            >
-              <Dashboard className="h-6 w-6" />
-            </button>
-          )}
           <SearchFilter />
           <Auth />
           <MyCart />

@@ -59,7 +59,7 @@ export default function AmazingDeals() {
   return (
     <section dir="rtl" aria-label="کالای استوک" className="mx-auto w-full max-w-7xl md:px-4">
       <div className="relative">
-      <div className={`${styles.frame} relative flex flex-col overflow-hidden pb-3 md:flex-row md:rounded-2xl md:py-4 md:pr-4`}>
+      <div data-stock-panel="" className={`${styles.frame} relative flex flex-col overflow-hidden pb-3 md:flex-row md:rounded-2xl md:py-4 md:pr-4`}>
         <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-4 text-[var(--ink)] md:w-40 md:flex-col md:justify-center md:px-2 md:py-6">
           <div className="flex items-center gap-2 md:flex-col md:gap-4">
             <TbDiscount2 aria-hidden="true" className="h-8 w-8 md:h-16 md:w-16" />

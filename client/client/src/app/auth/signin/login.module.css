@@ -1,0 +1,111 @@
+.page {
+  --sky: #dbf5ed;
+  --sea: #c7ebe2;
+  --surface: white;
+  --line: #d9d9d9;
+  --accent: #008771;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--sea);
+  padding: 3rem 4%;
+  color: #242927;
+}
+.page[data-dark="true"] {
+  --sky: #0a2227;
+  --sea: #10363a;
+  --surface: #172530;
+  --line: #44545c;
+  --accent: #07947c;
+  color: #f1faf8;
+  color-scheme: dark;
+}
+.sky {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-top: 50vh;
+  background: var(--sky);
+  pointer-events: none;
+}
+.sky svg { display: block; width: 100%; height: clamp(100px,15vh,150px); }
+.sky use {
+  fill: rgba(0,135,113,.08);
+  animation: drift 4s cubic-bezier(.55,.5,.45,.5) -2s infinite;
+  opacity: .2;
+}
+.sky use:nth-of-type(2) { animation-duration: 7s; animation-delay: -3s; opacity: .4; }
+.sky use:nth-of-type(3) { animation-duration: 10s; animation-delay: -4s; opacity: .6; }
+.sky use:last-child { animation-duration: 13s; animation-delay: -5s; opacity: 1; fill: var(--sea); }
+@keyframes drift {
+  from { transform: translateX(-90px); }
+  to { transform: translateX(86px); }
+}
+.card {
+  position: relative;
+  width: min(100%, clamp(360px,25vw,440px));
+  background: var(--surface);
+  padding: 4rem 3rem;
+  border-radius: 2rem;
+  text-align: center;
+  transition: box-shadow .3s;
+}
+.card:hover { box-shadow: 0 2px 8px #00000017; }
+.theme {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  width: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.title { position: relative; font-size: clamp(24px, 2.3vw, 32px); font-weight: bold; margin-bottom: 2rem; }
+.title span { display: block; animation: enter .6s 1.25s both; }
+.title span:first-child { position: absolute; inset: 0; animation: hello 1.3s both; }
+@keyframes hello {
+  0%,100% { opacity: 0; transform: scale(.7); }
+  25%,75% { opacity: 1; transform: scale(1); }
+}
+@keyframes enter { from { opacity: 0; transform: scale(1.25); } }
+.field { display: block; position: relative; margin-top: 1rem; }
+.field svg { position: absolute; top: 16px; right: 21px; pointer-events: none; }
+.field input {
+  width: 100%;
+  height: 50px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  padding: 0 48px 0 16px;
+  text-align: center;
+  font-size: 16px;
+  outline: none;
+}
+.field input::placeholder { text-align: right; font-size: 14px; }
+.field input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #00877120; }
+.card p { margin-top: 1rem; }
+.submit {
+  display: block;
+  width: 100%;
+  height: 50px;
+  margin: 2rem auto 0;
+  background: var(--accent);
+  border-radius: 30px;
+  color: white;
+  transition: width .3s, background-color .3s;
+}
+.submit:hover { width: 95%; background: #006655; }
+.submit:disabled { opacity: .65; }
+.submit + div { margin-top: 1rem; }
+@media (max-width: 768px) {
+  .sky svg { height: 40px; }
+  .card { padding: 4rem 1.75rem 3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky use, .title span, .title span:first-child { animation: none; }
+  .title span:first-child { display: none; }
+}

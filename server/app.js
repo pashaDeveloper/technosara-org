@@ -47,6 +47,7 @@ app.use(
 app.use(cookieParser());
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/api/slider/art", express.static(path.join(__dirname, "assets/slider"), { maxAge: "1d" }));
 
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -56,6 +57,7 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+app.use("/api/slider", require("./routes/slider.route"));
 app.use("/api/bot", require("./routes/bot.route"));
 app.use("/api/gamebrain", require("./routes/gamebrain.route"));
 app.use('/api', require('./routes/canonicalCatalog.route'));

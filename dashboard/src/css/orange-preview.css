@@ -1,0 +1,41 @@
+/* Temporary palette. Remove the import in App.jsx to restore the saved theme. */
+html:root {
+  --orange: #f97316;
+  --orange-ink: #431907;
+  --orange-soft: #ffedd5;
+  --orange-link: #9a3412;
+}
+html.dark {
+  --orange-soft: #462914;
+  --orange-link: #fdba74;
+}
+html:not(.dark) body.bg-gray-100,
+html:not(.dark) #root .bg-gray-100 { background-color: #fff7ed; }
+#root :is(.bg-violet-50,.bg-violet-100,[class~="bg-violet-500/[0.12]"],[class~="bg-violet-500/10"]) {
+  background-color: var(--orange-soft);
+}
+#root :is(.text-violet-500,.text-violet-600,.text-indigo-500,.text-blue-500,.text-blue-600,.text-green-900) {
+  color: var(--orange-link);
+}
+#root .fill-violet-500 { fill: var(--orange); }
+#root :is(.border-violet-500,.border-violet-600,.border-indigo-500) { border-color: var(--orange); }
+#root :is(input,textarea,select):focus { border-color: var(--orange); --tw-ring-color: #fdba74; }
+#root :is(.bg-violet-500,.bg-violet-600,.bg-indigo-500,.bg-indigo-600,.bg-blue-500,.bg-blue-600,
+  .btn.bg-gray-900,button.bg-black,button.bg-green-100,button.bg-green-600,button.bg-green-500,
+  button.bg-emerald-500,button.bg-emerald-600) {
+  background-color: var(--orange);
+  border-color: var(--orange);
+  color: white;
+}
+#root :is(button,a):is(.bg-violet-500,.bg-violet-600,.bg-green-100,.bg-gray-900,.bg-blue-600):hover {
+  background-color: #fdba74;
+  color: var(--orange-ink);
+}
+#root :is(button,a,.btn):is(.bg-gray-900,.bg-violet-500,.bg-violet-600,.bg-indigo-500,.bg-indigo-600,
+  .bg-blue-500,.bg-blue-600,.bg-black,.bg-green-100,.bg-green-600,.bg-green-500,.bg-emerald-500,.bg-emerald-600) span { color: inherit; }
+html:not(.dark) #root header.sticky::before { background: #fff7edee; }
+#root header.sticky button.rounded-full { background: var(--orange-soft); color: var(--orange-link); }
+#root [data-slide-preview] { background: var(--orange) !important; color: var(--orange-ink) !important; }
+#root [data-orange-note] { display: block; color: var(--orange-link); }
+#root [data-slide-preview] span { background: #ad3807; color: white; }
+#root [role="switch"]:checked + span { background-color: var(--orange); }

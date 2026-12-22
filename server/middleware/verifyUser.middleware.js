@@ -3,6 +3,11 @@
 /* external imports */
 const jwt = require("jsonwebtoken");
 const { promisify } = require("util");
+const { createHmac } = require("node:crypto");
+
+function phoneSecret() {
+  return createHmac("sha256", process.env.TOKEN_SECRET).update("storefront-phone").digest();
+}
 
 async function verifyUser(req, res, next) {
   try {
@@ -19,9 +24,10 @@ async function verifyUser(req, res, next) {
     }
 
     // fetching token set the user on request
+    const phoneSession = token.startsWith("phone.");
     const decoded = await promisify(jwt.verify)(
-      token,
-      process.env.TOKEN_SECRET
+      phoneSession ? token.slice(6) : token,
+      phoneSession ? phoneSecret() : process.env.TOKEN_SECRET
     );
     req.user = decoded;
 
@@ -37,3 +43,4 @@ async function verifyUser(req, res, next) {
 
 /* export token verification */
 module.exports = verifyUser;
+module.exports.phoneSecret = phoneSecret;

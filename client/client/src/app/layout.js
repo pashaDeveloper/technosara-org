@@ -2,6 +2,7 @@ import Auth from "./auth";
 import { CardNavigation } from "@/components/shared/CardLink";
 import Providers from "./providers";
 import "./globals.css";
+import "./orange-preview.css";
 import { Toaster } from "react-hot-toast";
 import { brand } from "@/config/brand";
 

@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const User = require('../models/user.model');
 const verifyUser = require('../middleware/verifyUser.middleware');
 
+router.use(require('./phoneAuth.route'));
+
 router.get('/me', verifyUser, async (req, res, next) => {
   try {
     const id = req.user?._id;

@@ -80,7 +80,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
         { title: "پروفایل من", path: "/my-profile" }
       ]
     },
-    { title: "ترجمهٔ فارسی به انگلیسی", icon: Country, path: "/translation" },
+    { title: "اسلایدر صفحه اصلی", icon: Banner, path: "/slider" },
     { title: "کاربران", icon: User, path: "/users" },
     { title: "پلتفرم‌ها", icon: Product, path: "/platforms" },
     { title: "برندها", icon: Product, path: "/brands" },

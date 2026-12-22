@@ -1,0 +1,158 @@
+.hero, .loading {
+  min-height: clamp(390px, 36vw, 472px);
+  border-radius: 14px;
+  background: #f2eaf1;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--tone);
+  transition: background .8s;
+  color: white;
+  touch-action: pan-y pinch-zoom;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff47;
+  clip-path: polygon(0 0, 65% 0, 35% 100%, 0 100%);
+  z-index: -1;
+}
+.track { display: grid; min-height: inherit; }
+.panel {
+  grid-area: 1 / 1;
+  display: grid;
+  direction: ltr;
+  grid-template-columns: 53% 43%;
+  gap: 4%;
+  align-items: center;
+  padding: 32px 7% 48px;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform .8s ease-in-out, visibility 0s .8s;
+  transform: translateX(calc(var(--direction) * 100%));
+}
+.panel[data-current="true"] {
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: none;
+  animation: arrive .8s ease-in-out;
+}
+@keyframes arrive {
+  from { transform: translateX(calc(var(--direction) * -100%)); }
+}
+.art {
+  width: 100%;
+  height: clamp(285px, 29vw, 380px);
+  object-fit: contain;
+  filter: drop-shadow(0 22px 14px #57244932);
+}
+.art[data-fit="cover"] { object-fit: cover; border-radius: 18px; }
+.copy {
+  text-align: left;
+  direction: rtl;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 6px #52204336;
+}
+.copy h2 {
+  margin: 0;
+  font-size: clamp(34px, 4vw, 58px);
+  font-weight: 900;
+  line-height: 1.4;
+  color: white;
+  text-align: inherit;
+}
+.copy strong { display: block; font-size: clamp(21px, 2vw, 30px); margin-top: 6px; }
+.copy p { max-width: 450px; margin: 12px auto 0 0; color: white; line-height: 1.9; font-size: 17px; }
+.copy[data-pink="true"] { color: #522043; text-shadow: none; }
+.copy[data-pink="true"] h2 { color: inherit; }
+.copy[data-pink="true"] p { color: #653953; }
+.cta {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 24px;
+  border-radius: 999px;
+  padding: 13px 24px;
+  color: white;
+  background: #7a316f;
+  font-weight: 600;
+  text-shadow: none;
+}
+.cta:hover { background: #5c2354; }
+.prev, .next, .pause {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: white;
+  font-size: 26px;
+  background: #7a316f32;
+}
+.prev, .next {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 60px;
+  background: transparent;
+  color: #24242b;
+  font-size: 22px;
+  transition: color .2s;
+}
+.prev::before, .next::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  height: 124px;
+  background: var(--bg, white);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 124' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 32 44 32 44 62S0 92 0 124Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.prev { right: 0; }
+.prev::before { transform: scaleX(-1); }
+.next { left: 0; }
+.prev:hover, .next:hover { color: #7a316f; }
+.pause { bottom: 10px; right: 16px; width: 30px; height: 30px; font-size: 15px; }
+.pause:hover { background: #7a316f80; }
+.dots {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  max-width: 70%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dots button { flex: none; padding: 12px 5px; }
+.dots button::after {
+  content: "";
+  display: block;
+  background: #ffffff88;
+  width: 8px;
+  height: 8px;
+  border-radius: 8px;
+  transition: width .3s;
+}
+.dots button[aria-current="true"]::after { width: 32px; background: white; }
+@media (max-width: 900px) {
+  .hero::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .panel { grid-template-columns: 100%; gap: 20px; padding: 28px 9% 54px; }
+  .copy { text-align: center; }
+  .copy h2 { font-size: 30px; }
+  .copy strong { font-size: 20px; }
+  .copy p { margin: 10px auto 0; font-size: 14px; }
+  .cta { margin-top: 16px; font-size: 14px; padding: 11px 20px; }
+  .art { width: min(100%, 340px); margin: auto; height: clamp(185px, 60vw, 275px); }
+  .prev, .next { width: 30px; font-size: 18px; }
+  .prev::before, .next::before { height: 88px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .panel[data-current="true"], .hero, .dots button::after { animation: none; transition: none; }
+}

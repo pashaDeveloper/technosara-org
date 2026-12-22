@@ -7,9 +7,9 @@ import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import Providers from "./providers";
 import Auth from "./auth"
 import "./css/style.css";
+import "./css/orange-preview.css";
 import "./charts/ChartjsConfig";
 import Dashboard from "./pages/Dashboard";
-import Translation from "./pages/Translation";
 import Profile from "./pages/profile";
 import SignIn from "./pages/auth/signin/index";
 import SignUp from "./pages/auth/signup/index";
@@ -67,6 +67,7 @@ import UpdateProduct from "./pages/products/update/index";
 import Settings from "./pages/settings";
 import FeaturedProduct from "./pages/settings/featuredProduct/index";
 import Banners from "./pages/banners";
+import Slider from "./pages/banners/Slider";
 import Stories from "./pages/stories";
 import AddStory from "./pages/stories/add";
 import CategoryFilters from "./pages/categoryFilters";
@@ -95,7 +96,6 @@ function App() {
 <Route path="/signup" element={<SignUp />} />
 <Route element={<Auth />}>
           <Route exact path="/" element={<Dashboard />} />
-          <Route path="/translation" element={<Translation />} />
           <Route exact path="/my-profile" element={<Profile />} />
 
 
@@ -164,6 +164,7 @@ function App() {
           <Route exact path="/stories/add" element={<AddStory />} />
           <Route exact path="/stories" element={<Stories />} />
           <Route exact path="/banners" element={<Banners />} />
+          <Route path="/slider" element={<Slider />} />
           <Route exact path="/news" element={<News />} />
           <Route exact path="/news/add" element={<AddNews />} />
         </Route>

@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
     trim: true,
     maxlength: 100
   },
+  phone: { type: String, unique: true, sparse: true, match: /^09[0-9]{9}$/ },
   email: {
     type: String,
     required: true,

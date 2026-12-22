@@ -49,6 +49,7 @@ function Dashboard() {
 
       {user?.role === "superAdmin" && <Link to="/signup" className="btn mb-4">ساخت مدیر جدید</Link>}
       {/* Cards */}
+      {/* Cards */}
       <div className="grid grid-cols-12 gap-6">
         {/* Line chart (Acme Plus) */}
         <DashboardCard01 />
