@@ -26,7 +26,7 @@ export const getUploadErrorMessage = (error) => {
   );
 };
 
-export const uploadFilesToArvan = async ({
+export const uploadFiles = async ({
   files,
   fieldName,
   folder = "uploads",
@@ -93,6 +93,8 @@ export const uploadFilesToArvan = async ({
 
   return result.data?.[fieldName] || [];
 };
+
+export const uploadFilesToArvan = uploadFiles;
 
 export const deleteUploadedFileFromArvan = async (file) => {
   const key = typeof file === "string" ? file : file?.key || file?.public_id;

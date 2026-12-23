@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { toast } from "react-hot-toast";
-import { FiShoppingCart, FiArrowUp, FiArrowDown, FiPlus, FiTrash2 } from "react-icons/fi";
+import { FiArrowUp, FiArrowDown, FiPlus, FiTrash2 } from "react-icons/fi";
+import SlidePreview from "./SlidePreview";
 import ControlPanel from "../ControlPanel";
 import { nabApi } from "@/services/nab";
 import { apiUrl } from "@/utils/apiUrl";
-import { uploadFilesToArvan } from "@/utils/directUpload";
+import { uploadFiles } from "@/utils/directUpload";
 import ProfileImageSelector from "@/components/shared/gallery/ProfileImageSelector";
 
 const sliderApi = nabApi.injectEndpoints({
@@ -21,7 +22,7 @@ const blank = {
   button: "مشاهده محصولات", fit: "contain", color: "#f5c5df", active: true,
 };
 const fields = [
-  ["title", "عنوان", 55], ["label", "زیرعنوان", 36],
+  ["title", "عنوان", 55], ["label", "زیرعنوان", 55],
   ["description", "توضیح", 145], ["button", "متن دکمه", 32],
   ["link", "لینک مقصد", 1024], ["image", "نشانی تصویر", 2048],
 ];
@@ -36,6 +37,7 @@ function Editor({ data }) {
   const [uploading, setUploading] = useState(false);
   const [save, { isLoading }] = sliderApi.usePublishSliderMutation();
   const item = slides[index];
+  const zoomPercent = Math.round((item?.zoom ?? 1) * 100);
   const imageUrl = item?.image?.startsWith("/api/") ? apiUrl(item.image.slice(4)) : item?.image;
   const change = patch => setSlides(list => list.map((s, i) => i === index ? { ...s, ...patch } : s));
   const move = to => {
@@ -51,9 +53,9 @@ function Editor({ data }) {
     select(Math.max(0, index - 1));
   }
   async function upload(file) {
-    const [asset] = await uploadFilesToArvan({ files: [file], folder: "banner", fieldName: "banner" });
+    const [asset] = await uploadFiles({ files: [file], folder: "slider", fieldName: "banner" });
     if (!asset?.url) throw new Error("آپلود تصویر اسلاید انجام نشد.");
-    change({ image: asset.url });
+    change({ image: asset.url, zoom: 1 });
   }
   async function publish() {
     const invalid = slides.findIndex(s => !s.title.trim() || !s.button.trim() ||
@@ -82,7 +84,7 @@ function Editor({ data }) {
         <div className="flex items-center justify-between mb-4">
           <strong>ترتیب نمایش</strong>
           <button className={action} disabled={slides.length >= 20}
-            onClick={() => { select(slides.length); setSlides([...slides, blank]); }}><FiPlus />اسلاید جدید</button>
+            onClick={() => { select(slides.length); setSlides([...slides, { ...blank }]); }}><FiPlus />اسلاید جدید</button>
         </div>
         {slides.map((slide, i) => <button key={i} onClick={() => select(i)}
           className={"flex items-center gap-2 p-3 w-full rounded-lg mb-2 border " +
@@ -120,18 +122,13 @@ function Editor({ data }) {
             onUploadStateChange={setUploading}
           />
         </div>
-        <div data-slide-preview="" aria-label="پیش‌نمایش اسلاید" className="relative overflow-hidden rounded-xl text-white" style={{ background: item.color, color: item.color === "#f5c5df" ? "#522043" : "white" }}>
-          <div className="absolute inset-0 bg-white/30" style={{clipPath:"polygon(0 0,65% 0,35% 100%,0 100%)"}} />
-          <div className="relative flex items-center justify-between gap-4 px-6 py-8">
-            {item.image && <img alt="" className="w-2/5 h-44 rounded-lg drop-shadow-xl" style={{ objectFit: item.fit }}
-              src={imageUrl} />}
-            <div className="w-1/2 text-left break-words mr-auto">
-              <h2 className="text-2xl font-bold mb-1 text-left" dir="auto">{item.title}</h2>
-              <strong>{item.label}</strong>
-              <p className="text-xs leading-6 text-inherit mt-1">{item.description}</p>
-              <span className="inline-flex items-center gap-2 bg-[#7a316f] text-white rounded-full px-4 py-2 mt-3">{item.button}<FiShoppingCart /></span>
-            </div>
-          </div>
+        <SlidePreview slides={slides} item={item} imageUrl={imageUrl} />
+        <div dir="ltr" className="mt-2 flex items-center gap-3">
+          <input id="slide-zoom" type="range" aria-label="بزرگ‌نمایی تصویر" aria-valuetext={zoomPercent + "%"}
+            className="min-w-0 flex-1 cursor-pointer accent-orange-500"
+            min="100" max="300" step="1" value={zoomPercent}
+            onChange={e => change({ zoom: Number(e.target.value) / 100 })} />
+          <output htmlFor="slide-zoom" className="w-12 text-right text-sm tabular-nums">{zoomPercent}%</output>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 mt-5">
           {fields.map(([name, title, max]) => <label key={name}>{title}

@@ -1,0 +1,35 @@
+[
+  {
+    "title": "Grand Theft Auto VI",
+    "label": "سرقت بزرگ اتومبیل 6",
+    "description": "یک شهر آفتابی، هزاران فرصت برای زندگی بهتر و دنیایی که پشت لبخندهایش چیزی جز جنایت، خیانت و هرج‌ومرج پنهان نشده است. به لئونیدا خوش آمدید!",
+    "image": "/assets/home/slider/lucia.png",
+    "link": "/games?search=Grand%20Theft%20Auto%20VI",
+    "button": "مشاهده بازی",
+    "color": "#f97316",
+    "fit": "contain",
+    "active": true
+  },
+  {
+    "title": "The Witcher 3: Wild Hunt - Remastered",
+    "label": "ویچر 3: شکار وحشیانه – نسخه بازسازی شده",
+    "description": "بعضی بازی‌ها را تمام می‌کنی و فراموششان می‌کنی؛ بعضی دیگر کاری می‌کنند دلت برای جهانی تنگ شود که هرگز واقعاً وجود نداشته است.",
+    "image": "/assets/home/slider/geralt.png",
+    "link": "/games?search=The%20Witcher%203",
+    "button": "مشاهده بازی",
+    "color": "#f97316",
+    "fit": "contain",
+    "active": true
+  },
+  {
+    "title": "Call of Duty: Modern Warfare 4",
+    "label": "ندای وظیفه: جنگاوری مدرن 4",
+    "description": "وقتی جنگ از کنترل خارج می‌شود، حتی افسانه‌هایی مثل کاپیتان پرایس هم دیگر نمی‌توانند به قوانین قدیمی اعتماد کنند.",
+    "image": "/assets/home/slider/price.png",
+    "link": "/games?search=Modern%20Warfare%204",
+    "button": "مشاهده بازی",
+    "color": "#f97316",
+    "fit": "contain",
+    "active": true
+  }
+]

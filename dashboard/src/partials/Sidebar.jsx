@@ -81,6 +81,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
       ]
     },
     { title: "اسلایدر صفحه اصلی", icon: Banner, path: "/slider" },
+    { title: "خدمات", icon: Category, path: "/home-services" },
     { title: "کاربران", icon: User, path: "/users" },
     { title: "پلتفرم‌ها", icon: Product, path: "/platforms" },
     { title: "برندها", icon: Product, path: "/brands" },

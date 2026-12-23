@@ -58,6 +58,7 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use("/api/slider", require("./routes/slider.route"));
+app.use("/api/home-services", require("./routes/homeServices.route"));
 app.use("/api/bot", require("./routes/bot.route"));
 app.use("/api/gamebrain", require("./routes/gamebrain.route"));
 app.use('/api', require('./routes/canonicalCatalog.route'));

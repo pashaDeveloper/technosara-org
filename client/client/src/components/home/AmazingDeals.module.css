@@ -1,3 +1,10 @@
+.frame header > :is(a, span) {
+  font-family: "IRANSans", "IRANSansX", "IRANSansWeb", "Vazir", sans-serif;
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
 .frame {
   --stock-border: #76ccb4;
   border: 1px solid var(--stock-border);

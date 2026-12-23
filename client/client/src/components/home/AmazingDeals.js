@@ -65,8 +65,8 @@ export default function AmazingDeals() {
             <TbDiscount2 aria-hidden="true" className="h-8 w-8 md:h-16 md:w-16" />
             <h2 className="text-lg font-black md:text-xl">کالای استوک</h2>
           </div>
-          <span className="hidden rounded-lg bg-[var(--bg-2)] px-3 py-1.5 text-xs text-[var(--ink-2)] md:block">پیشنهادهای ویژه</span>
-          <Link href="/products" className={`${styles.viewAll} flex shrink-0 items-center gap-1 text-xs font-medium md:rounded-lg md:bg-[var(--accent-dim)] md:px-3 md:py-2`}>
+          <span className="hidden text-center md:block">پیشنهادهای ویژه</span>
+          <Link href="/products" className={`${styles.viewAll} flex shrink-0 items-center gap-1 py-2`}>
             مشاهده همه <HiOutlineChevronLeft aria-hidden="true" className="h-4 w-4" />
           </Link>
         </header>

@@ -16,6 +16,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import Container from "../Container";
 import Image from "next/image";
 import Categories from "./Categories";
@@ -24,9 +25,10 @@ import SearchFilter from "./SearchFilter";
 import MyCart from "./MyCart";
 
 const Header = () => {
+  const pathname = usePathname();
   return (
     <Container className="">
-      <nav className="rounded-xl py-1 md:px-4 md:py-2 flex flex-row flex-wrap items-center gap-y-1 justify-between">
+      <nav data-home-header={pathname === "/" ? "" : undefined} className="rounded-xl py-1 md:px-4 md:py-2 flex flex-row flex-wrap items-center gap-y-1 justify-between">
         <div className="flex flex-row gap-x-2 md:gap-x-4 items-center relative">
           <Image
             src="/logo.png"

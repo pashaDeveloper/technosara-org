@@ -35,7 +35,12 @@ html:not(.dark) #root .bg-gray-100 { background-color: #fff7ed; }
   .bg-blue-500,.bg-blue-600,.bg-black,.bg-green-100,.bg-green-600,.bg-green-500,.bg-emerald-500,.bg-emerald-600) span { color: inherit; }
 html:not(.dark) #root header.sticky::before { background: #fff7edee; }
 #root header.sticky button.rounded-full { background: var(--orange-soft); color: var(--orange-link); }
-#root [data-slide-preview] { background: var(--orange) !important; color: var(--orange-ink) !important; }
+#root [data-slide-preview] { --tone: var(--orange) !important; }
+#root [data-slide-preview] article :is(h2,strong,p) {
+  color: #020b39;
+  text-shadow: none;
+}
+#root [data-slide-preview] > div:has(> svg) { color: #9a3412; }
 #root [data-orange-note] { display: block; color: var(--orange-link); }
-#root [data-slide-preview] span { background: #ad3807; color: white; }
+#root [data-slide-preview] article span { background: var(--tone); color: white; text-shadow: 0 1px 3px #70230080; }
 #root [role="switch"]:checked + span { background-color: var(--orange); }

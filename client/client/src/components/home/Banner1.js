@@ -2,21 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FiShoppingCart, FiChevronLeft, FiChevronRight, FiPause, FiPlay } from "react-icons/fi";
+import { FiShoppingCart, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Container from "../shared/Container";
 import css from "./Slider.module.css";
+import gameSlides from "./gameSlides.json";
 
 const api = (process.env.NEXT_PUBLIC_BASE_URL || "/api").replace(/\/$/, "");
-const fallback = { seconds: 0, slides: [{
+const fallback = { seconds: 5, slides: [gameSlides[0], {
   title: "پلی‌استیشن ۵ اسلیم", label: "نسل پنجم، در ابعادی کوچک‌تر", image: "/assets/products/gaming/ps5-slim.png",
   link: "/products", button: "مشاهده محصولات", color: "#f5c5df", fit: "contain",
-}] };
+}, gameSlides[1], {
+  title: "ایکس‌باکس سری ایکس", label: "بازی روی صفحه بزرگ", image: "/assets/products/gaming/xbox-series-x.png",
+  link: "/games", button: "مرور بازی‌ها", color: "#f5c5df", fit: "contain",
+}, gameSlides[2]] };
 
 export default function Banner1() {
   const [config, setConfig] = useState(null);
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const touch = useRef(null);
@@ -26,8 +30,8 @@ export default function Banner1() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setPaused(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    fetch(api + "/slider", { signal: controller.signal })
+    setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    fetch(api + "/slider", { signal: controller.signal, cache: "no-store" })
       .then(response => response.json())
       .then(data => setConfig(Array.isArray(data?.slides) ? data : fallback))
       .catch(() => { if (!controller.signal.aborted) setConfig(fallback); });
@@ -35,13 +39,13 @@ export default function Banner1() {
   }, []);
 
   useEffect(() => {
-    if (!seconds || count < 2 || paused || hover || focus) return;
+    if (!seconds || count < 2 || reducedMotion || hover || focus) return;
     const timer = setTimeout(() => {
       setDirection(1);
       setIndex((index + 1) % count);
     }, seconds * 1000);
     return () => clearTimeout(timer);
-  }, [count, seconds, index, paused, hover, focus]);
+  }, [count, seconds, index, reducedMotion, hover, focus]);
 
   if (!config) return <Container><div className={css.loading} /></Container>;
   if (!slide) return null;
@@ -74,12 +78,13 @@ export default function Banner1() {
                 {item.label && <strong>{item.label}</strong>}
                 {item.description && <p>{item.description}</p>}
                 <Link tabIndex={i === index ? 0 : -1} className={css.cta} href={item.link}>
-                  {item.button}<FiShoppingCart size={19} />
+                  {item.button}{item.link.startsWith("/games") ? <FiChevronLeft className={css.ctaArrow} size={19} /> : <FiShoppingCart size={19} />}
                 </Link>
               </div>
-              <img alt="" draggable={false} loading={i < 2 ? "eager" : "lazy"}
-                className={css.art} data-fit={item.fit}
-                src={item.image.startsWith("/api/") ? api + item.image.slice(4) : item.image} />
+              <div className={css.art} data-fit={item.fit} data-zoomed={item.zoom > 1} style={{ "--zoom": item.zoom ?? 1 }}>
+                <img alt="" draggable={false} loading={i < 2 ? "eager" : "lazy"}
+                  src={item.image.startsWith("/api/") ? api + item.image.slice(4) : item.image} />
+              </div>
             </article>
           ))}
         </div>
@@ -91,9 +96,6 @@ export default function Banner1() {
               <button key={i} aria-label={item.title} aria-current={index === i} onClick={() => move(i - index)} />
             ))}
           </div>
-          {seconds > 0 && <button className={css.pause} aria-label={paused ? "پخش" : "توقف"} onClick={() => setPaused(!paused)}>
-            {paused ? <FiPlay /> : <FiPause />}
-          </button>}
         </>}
       </section>
     </Container>

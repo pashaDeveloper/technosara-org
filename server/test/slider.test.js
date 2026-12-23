@@ -27,8 +27,22 @@ test('only admins publish and hidden slides stay private', async t => {
   });
   assert.equal((await fetch(url + '/manage')).status, 401);
   const config = await (await manage()).json();
+  const games = config.slides.filter(item => item.link.startsWith('/games?search='));
+  assert.deepEqual(games.map(item => item.image), [
+    '/api/slider/art/lucia.png', '/api/slider/art/geralt.png', '/api/slider/art/price.png',
+  ]);
+  for (const item of config.slides) {
+    const file = require('node:path').basename(item.image);
+    assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '../assets/slider', file)));
+  }
+  assert.equal((await manage(config)).status, 200);
+  assert.deepEqual(await (await fetch(url)).json(), config);
   assert.equal((await manage(config, 'user')).status, 403);
   const [first, second] = config.slides;
+  second.zoom = 1.45;
+  for (const zoom of [0.9, 3.1]) {
+    assert.equal((await manage({ seconds: 5, slides: [{ ...second, zoom }] })).status, 400);
+  }
   first.active = false;
   const update = { seconds: 0, slides: [second, first] };
   assert.equal((await manage(update)).status, 200);

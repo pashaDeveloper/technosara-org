@@ -7,16 +7,27 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--tone);
+  --paper: url("https://res.cloudinary.com/mwig1qpe/image/upload/c_crop,g_north_west,x_80,y_30,w_640,h_140/v1798045453/technosara/home-services/install-77822ef9dbd0.png");
+  background: var(--paper) #ffcd99;
+  background-blend-mode: multiply;
   transition: background .8s;
   color: white;
   touch-action: pan-y pinch-zoom;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #f98c36;
+  border-radius: inherit;
+  z-index: 2;
+  pointer-events: none;
 }
 .hero::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: #ffffff47;
+  background: var(--paper) #fff2e4;
   clip-path: polygon(0 0, 65% 0, 35% 100%, 0 100%);
   z-index: -1;
 }
@@ -47,10 +58,23 @@
 .art {
   width: 100%;
   height: clamp(285px, 29vw, 380px);
-  object-fit: contain;
+  overflow: hidden;
   filter: drop-shadow(0 22px 14px #57244932);
 }
-.art[data-fit="cover"] { object-fit: cover; border-radius: 18px; }
+.art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(var(--zoom, 1));
+}
+.art[data-fit="cover"] { border-radius: 18px; }
+.art[data-fit="cover"] img { object-fit: cover; }
+/* Clip zoomed artwork at the hero edges, keeping the text column clear. */
+.art[data-zoomed="true"] {
+  overflow: visible;
+  clip-path: inset(-100% -100% -100% 0);
+}
 .copy {
   text-align: left;
   direction: rtl;
@@ -65,6 +89,7 @@
   color: white;
   text-align: inherit;
 }
+.copy h2:dir(ltr) { font-size: clamp(30px, 3.2vw, 44px); text-wrap: balance; }
 .copy strong { display: block; font-size: clamp(21px, 2vw, 30px); margin-top: 6px; }
 .copy p { max-width: 450px; margin: 12px auto 0 0; color: white; line-height: 1.9; font-size: 17px; }
 .copy[data-pink="true"] { color: #522043; text-shadow: none; }
@@ -82,19 +107,15 @@
   font-weight: 600;
   text-shadow: none;
 }
-.cta:hover { background: #5c2354; }
-.prev, .next, .pause {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: white;
-  font-size: 26px;
-  background: #7a316f32;
+@media (prefers-reduced-motion: no-preference) {
+  .ctaArrow { transition: transform 220ms ease-in-out; }
+  .cta:is(:hover, :focus-visible) .ctaArrow { transform: translateX(-4px); }
 }
 .prev, .next {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
   top: 50%;
   transform: translateY(-50%);
   width: 44px;
@@ -110,18 +131,22 @@
   z-index: -1;
   width: 100%;
   height: 124px;
-  background: var(--bg, white);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 124' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 32 44 32 44 62S0 92 0 124Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  /* The open curve covers the straight border without stroking the outer edge. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 124' preserveAspectRatio='none'%3E%3Cpath d='M.5 0C.5 32 43 32 43 62S.5 92 .5 124H-1V0Z' fill='white'/%3E%3Cpath d='M.5 0C.5 32 43 32 43 62S.5 92 .5 124' stroke='%23f98c36' fill='none' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 .prev { right: 0; }
-.prev::before { transform: scaleX(-1); }
 .next { left: 0; }
-.prev:hover, .next:hover { color: #7a316f; }
-.pause { bottom: 10px; right: 16px; width: 30px; height: 30px; font-size: 15px; }
-.pause:hover { background: #7a316f80; }
+.prev::before { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .prev svg, .next svg { transition: transform 220ms ease-in-out; }
+  .prev:is(:hover, :focus-visible) svg { transform: translateX(4px); }
+  .next:is(:hover, :focus-visible) svg { transform: translateX(-4px); }
+}
 .dots {
   position: absolute;
+  z-index: 1;
+  padding-inline: 6px;
   bottom: 6px;
   left: 50%;
   transform: translateX(-50%);
@@ -134,22 +159,32 @@
 .dots button::after {
   content: "";
   display: block;
-  background: #ffffff88;
+  background: #fb923c;
   width: 8px;
   height: 8px;
   border-radius: 8px;
   transition: width .3s;
 }
-.dots button[aria-current="true"]::after { width: 32px; background: white; }
+.dots button[aria-current="true"]::after { width: 32px; background: #ea580c; }
 @media (max-width: 900px) {
   .hero::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
-  .panel { grid-template-columns: 100%; gap: 20px; padding: 28px 9% 54px; }
+  .panel { grid-template-columns: 100%; gap: 20px; padding: 28px 9% 0; }
   .copy { text-align: center; }
-  .copy h2 { font-size: 30px; }
+  .copy h2, .copy h2:dir(ltr) { font-size: clamp(24px, 6vw, 30px); }
   .copy strong { font-size: 20px; }
   .copy p { margin: 10px auto 0; font-size: 14px; }
   .cta { margin-top: 16px; font-size: 14px; padding: 11px 20px; }
-  .art { width: min(100%, 340px); margin: auto; height: clamp(185px, 60vw, 275px); }
+  .art { width: min(100%, 340px); margin: auto auto 0; height: clamp(185px, 60vw, 275px); }
+  .art img { object-position: center bottom; }
+  /* Grow the mobile grid row with the artwork instead of cropping its top. */
+  .art[data-zoomed="true"] {
+    justify-self: center;
+    margin: auto 0 0;
+    width: min(110%, 420px);
+    height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
+    clip-path: none;
+  }
+  .art[data-zoomed="true"] img { transform: none; object-fit: contain; }
   .prev, .next { width: 30px; font-size: 18px; }
   .prev::before, .next::before { height: 88px; }
 }

@@ -68,6 +68,7 @@ import Settings from "./pages/settings";
 import FeaturedProduct from "./pages/settings/featuredProduct/index";
 import Banners from "./pages/banners";
 import Slider from "./pages/banners/Slider";
+import HomeServices from "./pages/banners/HomeServices";
 import Stories from "./pages/stories";
 import AddStory from "./pages/stories/add";
 import CategoryFilters from "./pages/categoryFilters";
@@ -165,6 +166,7 @@ function App() {
           <Route exact path="/stories" element={<Stories />} />
           <Route exact path="/banners" element={<Banners />} />
           <Route path="/slider" element={<Slider />} />
+          <Route path="/home-services" element={<HomeServices />} />
           <Route exact path="/news" element={<News />} />
           <Route exact path="/news/add" element={<AddNews />} />
         </Route>
