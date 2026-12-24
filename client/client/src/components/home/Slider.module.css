@@ -56,10 +56,23 @@
   from { transform: translateX(calc(var(--direction) * -100%)); }
 }
 .art {
+  position: relative;
   width: 100%;
   height: clamp(285px, 29vw, 380px);
   overflow: hidden;
   filter: drop-shadow(0 22px 14px #57244932);
+}
+.preview {
+  position: absolute;
+  inset: 0;
+  filter: blur(12px);
+}
+.layers { height: 100%; }
+.layers img { transition: opacity 450ms ease; }
+.original, .layers[data-loaded="true"] .preview { opacity: 0; }
+.layers[data-loaded="true"] .original { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .layers img { transition: none; }
 }
 .art img {
   display: block;

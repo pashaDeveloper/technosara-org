@@ -6,6 +6,7 @@ import { FiShoppingCart, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Container from "../shared/Container";
 import css from "./Slider.module.css";
 import gameSlides from "./gameSlides.json";
+import previews from "./sliderPreviews.json";
 
 const api = (process.env.NEXT_PUBLIC_BASE_URL || "/api").replace(/\/$/, "");
 const fallback = { seconds: 5, slides: [gameSlides[0], {
@@ -15,6 +16,24 @@ const fallback = { seconds: 5, slides: [gameSlides[0], {
   title: "ایکس‌باکس سری ایکس", label: "بازی روی صفحه بزرگ", image: "/assets/products/gaming/xbox-series-x.png",
   link: "/games", button: "مرور بازی‌ها", color: "#f5c5df", fit: "contain",
 }, gameSlides[2]] };
+
+function SlideImage({ image, active }) {
+  const preview = previews[image];
+  const [started, setStarted] = useState(active);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (active) setStarted(true);
+  }, [active]);
+  if (!active && !started) return null;
+  return (
+    <div className={css.layers} data-loaded={loaded}>
+      {preview && <img className={css.preview} src={preview} alt="" draggable={false} />}
+      <img alt="" draggable={false} className={css.original}
+        onLoad={() => setLoaded(true)}
+        src={image.startsWith("/api/") ? api + image.slice(4) : image} />
+    </div>
+  );
+}
 
 export default function Banner1() {
   const [config, setConfig] = useState(null);
@@ -82,8 +101,7 @@ export default function Banner1() {
                 </Link>
               </div>
               <div className={css.art} data-fit={item.fit} data-zoomed={item.zoom > 1} style={{ "--zoom": item.zoom ?? 1 }}>
-                <img alt="" draggable={false} loading={i < 2 ? "eager" : "lazy"}
-                  src={item.image.startsWith("/api/") ? api + item.image.slice(4) : item.image} />
+                <SlideImage key={item.image} image={item.image} active={i === index} />
               </div>
             </article>
           ))}
