@@ -1,0 +1,214 @@
+.skeleton, .hero[aria-busy="true"] {
+  background: #e5e7eb;
+  transition: none;
+}
+.hero[aria-busy="true"]::before,
+.hero[aria-busy="true"]::after { content: none; }
+.hero[aria-busy="true"] > *,
+.hero[aria-busy="true"] .panel[data-current="true"] { visibility: hidden; }
+.skeleton, .hero {
+  min-height: clamp(390px, 36vw, 472px);
+  border-radius: 14px;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --paper: url("https://res.cloudinary.com/mwig1qpe/image/upload/c_crop,g_north_west,x_80,y_30,w_640,h_140/v1798045453/technosara/home-services/install-77822ef9dbd0.png");
+  background: var(--paper) #ffcd99;
+  background-blend-mode: multiply;
+  transition: background .8s;
+  color: white;
+  touch-action: pan-y pinch-zoom;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #f98c36;
+  border-radius: inherit;
+  z-index: 2;
+  pointer-events: none;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper) #fff2e4;
+  clip-path: polygon(0 0, 65% 0, 35% 100%, 0 100%);
+  z-index: -1;
+}
+.track { display: grid; min-height: inherit; }
+.panel {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  direction: ltr;
+  grid-template-columns: 53% 43%;
+  gap: 4%;
+  align-items: center;
+  padding: 32px 7% 48px;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform .8s ease-in-out, visibility 0s .8s;
+  transform: translateX(calc(var(--direction) * 100%));
+}
+.panel[data-current="true"] {
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: none;
+  animation: arrive .8s ease-in-out;
+}
+@keyframes arrive {
+  from { transform: translateX(calc(var(--direction) * -100%)); }
+}
+.art {
+  position: relative;
+  width: 100%;
+  height: clamp(285px, 29vw, 380px);
+  overflow: hidden;
+  filter: drop-shadow(0 22px 14px #57244932);
+}
+.art :is(img, canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(var(--zoom, 1));
+}
+.art[data-fit="cover"] { border-radius: 18px; }
+.art[data-fit="cover"] :is(img, canvas) { object-fit: cover; }
+/* Clip zoomed artwork at the hero edges, keeping the text column clear. */
+.art[data-zoomed="true"] {
+  overflow: visible;
+  clip-path: inset(-100% -100% -100% 0);
+}
+.copy {
+  padding-bottom: 72px;
+  text-align: left;
+  direction: rtl;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 6px #52204336;
+}
+.copy h2 {
+  margin: 0;
+  font-size: clamp(34px, 4vw, 58px);
+  font-weight: 900;
+  line-height: 1.4;
+  color: white;
+  text-align: inherit;
+}
+.copy h2:dir(ltr) { font-size: clamp(30px, 3.2vw, 44px); text-wrap: balance; }
+.copy strong { display: block; font-size: clamp(21px, 2vw, 30px); margin-top: 6px; }
+.copy p { max-width: 450px; margin: 12px auto 0 0; color: white; line-height: 1.9; font-size: 17px; }
+.copy[data-pink="true"] { color: #522043; text-shadow: none; }
+.copy[data-pink="true"] h2 { color: inherit; }
+.copy[data-pink="true"] p { color: #653953; }
+.cta {
+  position: absolute;
+  left: 7%;
+  bottom: 48px;
+  z-index: 1;
+  display: inline-flex;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  border-radius: 999px;
+  color: white;
+  background: #ea580c;
+  font-weight: 600;
+  text-shadow: none;
+}
+.prev, .next {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 60px;
+  background: transparent;
+  color: #24242b;
+  font-size: 22px;
+  transition: color .2s;
+}
+.prev::before, .next::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  height: 124px;
+  /* The open curve covers the straight border without stroking the outer edge. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 124' preserveAspectRatio='none'%3E%3Cpath d='M.5 0C.5 32 43 32 43 62S.5 92 .5 124H-1V0Z' fill='white'/%3E%3Cpath d='M.5 0C.5 32 43 32 43 62S.5 92 .5 124' stroke='%23f98c36' fill='none' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.prev { right: 0; }
+.next { left: 0; }
+.prev::before { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .prev svg, .next svg { transition: transform 220ms ease-in-out; }
+  .prev:is(:hover, :focus-visible) svg { transform: translateX(4px); }
+  .next:is(:hover, :focus-visible) svg { transform: translateX(-4px); }
+}
+.dots {
+  position: absolute;
+  z-index: 1;
+  padding-inline: 6px;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  max-width: 70%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dots button { flex: none; padding: 12px 5px; }
+.dots button::after {
+  content: "";
+  display: block;
+  background: #fb923c;
+  width: 8px;
+  height: 8px;
+  border-radius: 8px;
+  transition: width .3s;
+}
+.dots button[aria-current="true"]::after { width: 32px; background: #ea580c; }
+@media (max-width: 900px) {
+  /* Reserve the mobile artwork and two lines of description before the API responds. */
+  .skeleton {
+    --lines: 2;
+    --zoom: 1.31;
+    --art-height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
+    min-height: calc(94px + clamp(24px, 6vw, 30px) * 1.4 + var(--lines) * 26.6px + var(--art-height));
+  }
+  .hero::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .panel { grid-template-columns: 100%; gap: 20px; padding: 28px 9% 0; }
+  .copy { text-align: center; padding-bottom: 0; }
+  .copy h2, .copy h2:dir(ltr) { font-size: clamp(24px, 6vw, 30px); }
+  .copy strong { font-size: 20px; }
+  .copy p { margin: 10px auto 0; font-size: 14px; }
+  .cta { left: auto; right: 16px; bottom: 16px; }
+  .dots { max-width: calc(100% - 144px); }
+  .art { width: min(100%, 340px); margin: auto auto 0; height: clamp(185px, 60vw, 275px); }
+  .art :is(img, canvas) { object-position: center bottom; }
+  /* Grow the mobile grid row with the artwork instead of cropping its top. */
+  .art[data-zoomed="true"] {
+    justify-self: center;
+    margin: auto 0 0;
+    width: min(110%, 420px);
+    height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
+    clip-path: none;
+  }
+  .art[data-zoomed="true"] :is(img, canvas) { transform: none; object-fit: contain; }
+  .prev, .next { width: 30px; font-size: 18px; }
+  .prev::before, .next::before { height: 88px; }
+}
+@media (max-width: 380px) {
+  .skeleton { --lines: 3; --zoom: 1.28; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .panel[data-current="true"], .hero, .dots button::after { animation: none; transition: none; }
+}

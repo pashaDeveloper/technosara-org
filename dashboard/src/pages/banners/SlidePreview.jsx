@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { FiChevronLeft, FiChevronRight, FiShoppingCart } from "react-icons/fi";
-import css from "../../../../client/client/src/components/home/Slider.module.css";
+import css from "./Slider.module.css";
 import "./SlidePreview.css";
 
 export default function SlidePreview({ slides, item, imageUrl }) {
