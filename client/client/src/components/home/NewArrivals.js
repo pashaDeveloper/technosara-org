@@ -38,6 +38,8 @@ const NewArrivals = () => {
     }
   }, [productsError]);
 
+  if (!productsLoading && !products.length) return null;
+
   return (
     <Container>
       <section className="flex flex-col gap-y-10">
@@ -46,10 +48,10 @@ const NewArrivals = () => {
         </h1>
 
         <div className="grid lg:grid-cols-4 md:grid-cols-2 grid-cols-1 md:gap-x-6 gap-y-3 md:gap-y-8">
-          {productsLoading || !products?.length ? (
+          {productsLoading ? (
             <>
               {[1, 2, 3, 4].map((_, index) => (
-                <ProductCard key={index} />
+                <ProductCard key={index} compactPrice />
               ))}
             </>
           ) : (

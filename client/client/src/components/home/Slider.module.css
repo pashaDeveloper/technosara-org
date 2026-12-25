@@ -1,7 +1,14 @@
-.hero, .loading {
+.skeleton, .hero[aria-busy="true"] {
+  background: #e5e7eb;
+  transition: none;
+}
+.hero[aria-busy="true"]::before,
+.hero[aria-busy="true"]::after { content: none; }
+.hero[aria-busy="true"] > *,
+.hero[aria-busy="true"] .panel[data-current="true"] { visibility: hidden; }
+.skeleton, .hero {
   min-height: clamp(390px, 36vw, 472px);
   border-radius: 14px;
-  background: #f2eaf1;
 }
 .hero {
   position: relative;
@@ -33,6 +40,7 @@
 }
 .track { display: grid; min-height: inherit; }
 .panel {
+  position: relative;
   grid-area: 1 / 1;
   display: grid;
   direction: ltr;
@@ -62,19 +70,7 @@
   overflow: hidden;
   filter: drop-shadow(0 22px 14px #57244932);
 }
-.preview {
-  position: absolute;
-  inset: 0;
-  filter: blur(12px);
-}
-.layers { height: 100%; }
-.layers img { transition: opacity 450ms ease; }
-.original, .layers[data-loaded="true"] .preview { opacity: 0; }
-.layers[data-loaded="true"] .original { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .layers img { transition: none; }
-}
-.art img {
+.art :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -82,13 +78,14 @@
   transform: scale(var(--zoom, 1));
 }
 .art[data-fit="cover"] { border-radius: 18px; }
-.art[data-fit="cover"] img { object-fit: cover; }
+.art[data-fit="cover"] :is(img, canvas) { object-fit: cover; }
 /* Clip zoomed artwork at the hero edges, keeping the text column clear. */
 .art[data-zoomed="true"] {
   overflow: visible;
   clip-path: inset(-100% -100% -100% 0);
 }
 .copy {
+  padding-bottom: 72px;
   text-align: left;
   direction: rtl;
   overflow-wrap: anywhere;
@@ -109,20 +106,20 @@
 .copy[data-pink="true"] h2 { color: inherit; }
 .copy[data-pink="true"] p { color: #653953; }
 .cta {
+  position: absolute;
+  left: 7%;
+  bottom: 48px;
+  z-index: 1;
   display: inline-flex;
-  gap: 12px;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
   align-items: center;
-  margin-top: 24px;
   border-radius: 999px;
-  padding: 13px 24px;
   color: white;
-  background: #7a316f;
+  background: #ea580c;
   font-weight: 600;
   text-shadow: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ctaArrow { transition: transform 220ms ease-in-out; }
-  .cta:is(:hover, :focus-visible) .ctaArrow { transform: translateX(-4px); }
 }
 .prev, .next {
   position: absolute;
@@ -180,15 +177,23 @@
 }
 .dots button[aria-current="true"]::after { width: 32px; background: #ea580c; }
 @media (max-width: 900px) {
+  /* Reserve the mobile artwork and two lines of description before the API responds. */
+  .skeleton {
+    --lines: 2;
+    --zoom: 1.31;
+    --art-height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
+    min-height: calc(94px + clamp(24px, 6vw, 30px) * 1.4 + var(--lines) * 26.6px + var(--art-height));
+  }
   .hero::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
   .panel { grid-template-columns: 100%; gap: 20px; padding: 28px 9% 0; }
-  .copy { text-align: center; }
+  .copy { text-align: center; padding-bottom: 0; }
   .copy h2, .copy h2:dir(ltr) { font-size: clamp(24px, 6vw, 30px); }
   .copy strong { font-size: 20px; }
   .copy p { margin: 10px auto 0; font-size: 14px; }
-  .cta { margin-top: 16px; font-size: 14px; padding: 11px 20px; }
+  .cta { left: auto; right: 16px; bottom: 16px; }
+  .dots { max-width: calc(100% - 144px); }
   .art { width: min(100%, 340px); margin: auto auto 0; height: clamp(185px, 60vw, 275px); }
-  .art img { object-position: center bottom; }
+  .art :is(img, canvas) { object-position: center bottom; }
   /* Grow the mobile grid row with the artwork instead of cropping its top. */
   .art[data-zoomed="true"] {
     justify-self: center;
@@ -197,9 +202,12 @@
     height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
     clip-path: none;
   }
-  .art[data-zoomed="true"] img { transform: none; object-fit: contain; }
+  .art[data-zoomed="true"] :is(img, canvas) { transform: none; object-fit: contain; }
   .prev, .next { width: 30px; font-size: 18px; }
   .prev::before, .next::before { height: 88px; }
+}
+@media (max-width: 380px) {
+  .skeleton { --lines: 3; --zoom: 1.28; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .panel[data-current="true"], .hero, .dots button::after { animation: none; transition: none; }

@@ -2,7 +2,7 @@
 /* external import */
 const jwt = require("jsonwebtoken");
 
-function token({ _id, name, email, role, status }) {
+function token({ _id, name, email, role, status, sessionVersion = 0 }) {
   // grab specific user info to generate jwt token
   const accessToken = jwt.sign(
     {
@@ -11,6 +11,7 @@ function token({ _id, name, email, role, status }) {
       email: email,
       role: role,
       status: status,
+      sessionVersion,
     },
     process.env.TOKEN_SECRET
   );

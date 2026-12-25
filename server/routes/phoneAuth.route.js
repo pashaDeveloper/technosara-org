@@ -111,7 +111,7 @@ router.post('/verify-code', async (req, res, next) => {
     if (account.isDeleted || account.status !== 'active' || account.role !== 'user') {
       return res.status(403).json({ description: 'امکان ورود به این حساب وجود ندارد.' });
     }
-    const token = jwt.sign({ _id: String(account._id), role: 'user' }, phoneSecret(), { expiresIn: '7d' });
+    const token = jwt.sign({ _id: String(account._id), role: 'user', sessionVersion: account.sessionVersion || 0 }, phoneSecret(), { expiresIn: '7d' });
     res.json({ accessToken: 'phone.' + token });
   } catch (error) {
     next(error);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useSelector } from "react-redux";
 import SidebarItem from "./SidebarItem";
 import Post from "@/components/icons/Post";
 import Blog from "@/components/icons/Blog";
@@ -24,6 +25,7 @@ import Story from "@/components/icons/Story";
 import Banner from "@/components/icons/Banner";
 
 function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
+  const owner = useSelector(state => state.auth.admin?.role === "superAdmin");
   const location = useLocation();
   const { pathname } = location;
 
@@ -82,7 +84,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
     },
     { title: "اسلایدر صفحه اصلی", icon: Banner, path: "/slider" },
     { title: "خدمات", icon: Category, path: "/home-services" },
-    { title: "کاربران", icon: User, path: "/users" },
+    ...(owner ? [{ title: "کاربران و مدیران", icon: User, path: "/users" }] : []),
     { title: "پلتفرم‌ها", icon: Product, path: "/platforms" },
     { title: "برندها", icon: Product, path: "/brands" },
     { title: "تگ‌های بازی", icon: Tag, path: "/game-tags" },

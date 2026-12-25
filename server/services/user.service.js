@@ -97,7 +97,9 @@ exports.updateUser = async (req, res) => {
     updatedUser.password = await bcrypt.hash(body.password, 12);
   }
 
-  await User.findByIdAndUpdate(req.params.id, updatedUser, { runValidators: true });
+  const update = { $set: updatedUser };
+  if (body.status === 'inactive' || body.password) update.$inc = { sessionVersion: 1 };
+  await User.findByIdAndUpdate(req.params.id, update, { runValidators: true });
 
   res.status(200).json({
     acknowledgement: true,

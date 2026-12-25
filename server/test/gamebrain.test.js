@@ -37,6 +37,7 @@ test('client authenticates in headers, forwards filters, preserves responses and
 });
 
 test('HTTP endpoints require an administrator and preserve provider response shape', async t => {
+  const principal = require('./accountFixture')(t);
   const previousSecret = process.env.TOKEN_SECRET;
   process.env.TOKEN_SECRET = 'gamebrain-test-secret';
   t.after(() => { if (previousSecret === undefined) delete process.env.TOKEN_SECRET; else process.env.TOKEN_SECRET = previousSecret; });
@@ -52,7 +53,7 @@ test('HTTP endpoints require an administrator and preserve provider response sha
   t.after(() => new Promise(resolve => server.close(resolve)));
   const url = `http://127.0.0.1:${server.address().port}/api/gamebrain`;
   assert.equal((await fetch(`${url}/games`)).status, 401);
-  const token = role => ({ Authorization: `Bearer ${jwt.sign({ role }, process.env.TOKEN_SECRET)}` });
+  const token = role => ({ Authorization: `Bearer ${jwt.sign(principal(role), process.env.TOKEN_SECRET)}` });
   assert.equal((await fetch(`${url}/games`, { headers: token('customer') })).status, 403);
   const response = await fetch(`${url}/games/suggestions?query=god`, { headers: token('admin') });
   assert.equal(response.status, 200);

@@ -11,13 +11,13 @@ export default function PlatformBadges({ platforms = [], value = "", onChange, h
   if (!loading && !platforms.length) return null;
   const options = showAll ? [{ id: "", title: "همه پلتفرم‌ها" }, ...platforms] : platforms;
   return (
-    <div dir="rtl" className={`min-w-0 max-w-full ${separate ? "" : "rounded-2xl border border-[#d5bed2] bg-white"} ${className}`}>
+    <div dir="rtl" className={`min-w-0 max-w-full ${separate ? "" : loading ? "border border-transparent" : "rounded-2xl border border-[#d5bed2] bg-white"} ${className}`}>
       {loading ? (
         <div aria-hidden="true" className={`flex overflow-hidden motion-safe:animate-pulse ${railClass}`}>
           {Array.from({ length: 7 }, (_, index) => (
             <div key={index} className="flex shrink-0 items-center gap-2 px-[7px]">
-              <div className="h-11 w-11 rounded-lg bg-[#d5bed2]" />
-              <div className="h-4 w-10 rounded bg-[#d5bed2] md:w-20" />
+              <div className="h-11 w-11 rounded-lg bg-gray-200" />
+              <div className="h-4 w-10 rounded bg-gray-200 md:w-20" />
             </div>
           ))}
         </div>

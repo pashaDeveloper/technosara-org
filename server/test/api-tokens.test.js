@@ -65,6 +65,7 @@ test('Arvan settings are saved together and never return either S3 key', async t
 });
 
 test('API token routes restrict reads and updates to the owner', async t => {
+  const principal = require('./accountFixture')(t);
   const express = require('express');
   const jwt = require('jsonwebtoken');
   const service = require('../services/apiTokens.service');
@@ -78,7 +79,7 @@ test('API token routes restrict reads and updates to the owner', async t => {
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const request = (role, method = 'GET', suffix = '') => fetch(`http://127.0.0.1:${server.address().port}/api/admin/api-tokens${suffix}`, {
-    method, headers: { 'Content-Type': 'application/json', ...(role && { Authorization: `Bearer ${jwt.sign({ role }, process.env.TOKEN_SECRET)}` }) },
+    method, headers: { 'Content-Type': 'application/json', ...(role && { Authorization: `Bearer ${jwt.sign(principal(role), process.env.TOKEN_SECRET)}` }) },
     ...(method === 'PATCH' && { body: JSON.stringify({ key: 'GAMEBRAIN_API_KEY', value: 'new-secret' }) }),
   });
   assert.equal((await request()).status, 401);

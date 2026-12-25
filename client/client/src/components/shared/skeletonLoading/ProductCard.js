@@ -15,21 +15,19 @@
 
 import React from "react";
 
-const ProductCard = () => {
+const ProductCard = ({ compactPrice = false }) => {
   return (
-    <section className="flex min-w-0 flex-row items-center gap-3 rounded-lg border p-2 md:flex-col md:items-stretch md:gap-4 md:border-0 md:p-0">
-      <div className="h-24 w-24 shrink-0 bg-gray-200 animate-pulse rounded md:h-[200px] md:w-full" />
-      <div className="flex min-w-0 flex-1 flex-col gap-y-2.5">
-        <div className="flex flex-row gap-x-2 overflow-hidden">
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-        </div>
-        <div className="h-6 rounded bg-gray-200 animate-pulse" />
-        <div className="flex flex-row flex-wrap gap-2 justify-between">
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-          <div className="h-4 w-16 rounded-primary bg-gray-200 animate-pulse" />
+    <section aria-hidden="true" className="flex min-w-0 items-center gap-3 rounded-lg border border-transparent p-2 md:flex-col md:items-stretch md:gap-y-6 md:border-0 md:p-0">
+      <div className="aspect-square w-24 shrink-0 md:w-full rounded bg-gray-200" />
+      <div className="flex min-w-0 flex-col gap-2 md:gap-4 flex-1 md:px-4">
+        <div className="h-5 w-3/4 rounded bg-gray-200 md:h-6" />
+        <div className="h-5 rounded bg-gray-200" />
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className={`h-6 w-2/5 rounded bg-gray-200 md:h-[30px] ${compactPrice ? "md:w-24" : "md:w-28"}`} />
+          <div className="h-3.5 w-[78px] rounded bg-gray-200 md:h-4 md:w-[88px]" />
         </div>
       </div>
+      <div className="hidden md:block" />
     </section>
   );
 };

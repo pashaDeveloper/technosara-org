@@ -31,7 +31,7 @@ function xboxImages(data, media) {
   })).filter(row => row.url);
   return { title: local.ProductTitle, videos, card_images: unique(byRole(['Tile', 'SquareTitle', 'BoxArt', 'Poster'])), banner_images: unique(byRole(['SuperHeroArt', 'TitledHeroArt', 'Hero', 'BrandedKeyArt', 'FeaturePromotionalArt'])) };
 }
-function sonyImages(html, source) {
+function sonyImages(html, source, kind) {
   const cache = sonyCache(html);
   const productId = new URL(source).pathname.match(/\/product\/([^/]+)/)?.[1];
   const products = Object.values(cache).filter(row => row.__typename === 'Product');
@@ -40,6 +40,10 @@ function sonyImages(html, source) {
   const dereference = row => row?.__ref ? cache[row.__ref] || {} : row || {};
   const media = [...(product?.media || []), ...(concept?.media || [])].map(dereference);
   const images = media.filter(row => row.type === 'IMAGE' || !row.type);
+  if (kind === 'screenshots') {
+    const shots = images.filter(row => row.role === 'SCREENSHOT').map(row => row.url);
+    return { title: product?.name || concept?.name || '', screenshots: unique(shots) };
+  }
   const videos = media.filter(row => row.type === 'VIDEO').map(row => ({
     url: imageUrl(row.url), title: row.name || row.title, role: row.role,
     thumbnail: imageUrl(row.thumbnailUrl),
@@ -92,10 +96,10 @@ async function read({ provider, url, media, title }, fetcher = fetch) {
   }
   const text = Buffer.concat(chunks).toString('utf8');
   let result;
-  try { result = provider === 'xbox' ? xboxImages(JSON.parse(text), media) : sonyImages(text, source.source); }
+  try { result = provider === 'xbox' ? xboxImages(JSON.parse(text), media) : sonyImages(text, source.source, media); }
   catch (error) { if (error.status) throw error; throw fail('ساختار تصاویر فروشگاه معتبر نیست.', 502); }
   if (provider === 'xbox' && media === 'box') return { ...result, source_url: source.source };
-  if (provider === 'xbox' && media === 'screenshots') return { ...result, provider, source_url: source.source };
+  if (media === 'screenshots') return { ...result, provider, source_url: source.source };
   if (media === 'video') return { videos: result.videos, provider, source_url: source.source };
   if (!result.card_images.length && !result.banner_images.length) throw fail('تصویر قابل‌دریافتی برای این نسخه پیدا نشد.', 404);
   return { ...result, provider, source_url: source.source };

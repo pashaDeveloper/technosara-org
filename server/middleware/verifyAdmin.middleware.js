@@ -3,6 +3,7 @@
 /* external imports */
 const jwt = require("jsonwebtoken");
 const { promisify } = require("util");
+const Admin = require("../models/admin.model");
 
 async function verifyAdmin(req, res, next) {
   try {
@@ -23,6 +24,15 @@ async function verifyAdmin(req, res, next) {
       token,
       process.env.TOKEN_SECRET
     );
+    if (typeof decoded._id !== "string" || !/^[a-f\d]{24}$/i.test(decoded._id)) {
+      return res.status(401).json({ description: "نشست معتبر نیست." });
+    }
+    const account = await Admin.findOne({ _id: decoded._id, status: "active", isDeleted: { $ne: true } })
+      .select("role sessionVersion").lean();
+    if (!account || account.role !== decoded.role ||
+        (account.sessionVersion || 0) !== (decoded.sessionVersion || 0)) {
+      return res.status(401).json({ description: "دسترسی این نشست پایان یافته است." });
+    }
     req.admin = decoded;
 
     next();

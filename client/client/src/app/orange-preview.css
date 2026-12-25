@@ -33,6 +33,11 @@ body :is([data-stock-panel], [data-games-panel]) {
   background-image: url("https://res.cloudinary.com/mwig1qpe/image/upload/c_crop,g_north_west,x_80,y_30,w_640,h_140/v1798045453/technosara/home-services/install-77822ef9dbd0.png");
   background-repeat: repeat;
 }
+body main [data-games-panel]:has(> section[aria-busy="true"]) {
+  background: transparent;
+  border-color: transparent;
+  transition: none;
+}
 body [data-stock-panel] header { color: var(--accent-strong); }
 body [data-stock-panel] header > :is(a, span) { background: transparent; color: #020b39; }
 body [data-stock-panel] header a:hover { text-decoration: underline; }

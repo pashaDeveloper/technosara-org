@@ -4,6 +4,7 @@ const authorize = require("../middleware/authorize.middleware");
 const userController = require("../controllers/user.controller");
 
 const router = express.Router();
+router.use(verify, authorize("superAdmin"));
 
 router.get(
   "/all",
@@ -19,20 +20,14 @@ router.get(
 );
 router.post(
   "/",
-  verify,
-  authorize("superAdmin"),
   userController.addUser,
 );
 router.patch(
   "/:id",
-  verify,
-  authorize("superAdmin"),
   userController.updateUser,
 );
 router.delete(
   "/:id",
-  verify,
-  authorize("superAdmin"),
   userController.deleteUser,
 );
 

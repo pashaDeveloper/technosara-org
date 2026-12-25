@@ -39,6 +39,8 @@ const Trending = () => {
     }
   }, [productsError]);
 
+  if (!productsLoading && !products.length) return null;
+
   return (
     <Container>
       <section className="flex flex-col gap-y-10">
@@ -52,9 +54,9 @@ const Trending = () => {
         </div>
         <div className="flex flex-col gap-y-12">
           <div className="grid lg:grid-cols-4 md:grid-cols-2 grid-cols-1 md:gap-x-6 gap-y-3 md:gap-y-8">
-            {productsLoading || !products?.length ? (
+            {productsLoading ? (
               <>
-                {[1, 2, 3, 4].map((_, index) => (
+                {Array.from({ length: 8 }).map((_, index) => (
                   <ProductCard key={index} />
                 ))}
               </>

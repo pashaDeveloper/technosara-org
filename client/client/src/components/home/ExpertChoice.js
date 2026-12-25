@@ -40,6 +40,8 @@ const ExpertChoice = ({ className }) => {
     }
   }, [productsError]);
 
+  if (!productsLoading && !products.length) return null;
+
   return (
     <Container className={className ? className : ""}>
       <section className="flex flex-col gap-y-10">
@@ -48,9 +50,9 @@ const ExpertChoice = ({ className }) => {
         </h1>
 
         <div className="grid grid-cols-2 gap-3 md:gap-x-6 md:gap-y-8 lg:grid-cols-4">
-          {productsLoading || !products?.length ? (
+          {productsLoading ? (
             <>
-              {[1, 2, 3, 4].map((_, index) => (
+              {Array.from({ length: 8 }).map((_, index) => (
                 <ExpertCard key={index} />
               ))}
             </>

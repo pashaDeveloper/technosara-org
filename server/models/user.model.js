@@ -4,6 +4,10 @@ const validator = require('validator');
 const baseSchema = require('./baseSchema.model');
 const schema = new mongoose.Schema({
   ...baseSchema.obj,
+  sessionVersion: { type: Number, default: 0 },
+  accessChangedAt: Date,
+  accessChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+  accessReason: String,
   name: {
     type: String,
     required: true,

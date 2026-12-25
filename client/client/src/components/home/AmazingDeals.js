@@ -14,7 +14,7 @@ import { formatToman } from "@/libs/currency";
 import styles from "./AmazingDeals.module.css";
 
 export default function AmazingDeals() {
-  const { data } = useGetProductsQuery({ condition: "stock", limit: 12 });
+  const { data, isLoading } = useGetProductsQuery({ condition: "stock", limit: 12 });
   const rail = useRef(null);
   const [navigation, setNavigation] = useState({ next: false, previous: false });
   const products = (data?.data || []).filter(
@@ -48,6 +48,32 @@ export default function AmazingDeals() {
     };
   }, [items.length]);
 
+  if (isLoading) return (
+    <div dir="rtl" aria-busy="true" className="mx-auto w-full max-w-7xl md:px-4">
+      <div className="flex flex-col overflow-hidden border border-transparent pb-3 md:flex-row md:py-4 md:pr-4">
+        <div className="flex h-[72px] shrink-0 items-center justify-between px-4 md:h-auto md:w-40 md:flex-col md:justify-center md:gap-4">
+          <div className="h-8 w-28 rounded bg-gray-200 md:h-16" />
+          <div className="h-5 w-20 rounded bg-gray-200" />
+        </div>
+        <div className="flex min-w-0 flex-1 gap-0.5 overflow-hidden">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="w-[148px] shrink-0 p-3 md:w-[180px] md:p-4">
+              <div className="mb-4 aspect-square rounded bg-gray-200" />
+              <div className="mb-3 h-5 rounded bg-gray-200 md:h-6" />
+              <div className="mb-3 h-5 w-2/3 rounded bg-gray-200" />
+              <div className="flex flex-col gap-2">
+                <div className="h-3.5 w-[78px] rounded bg-gray-200 md:h-4 md:w-[88px]" />
+                <div className="h-5 w-16 md:h-[19px] rounded bg-gray-200" />
+                <div className="h-4 w-24 self-end rounded bg-gray-200 md:h-5" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+  if (!items.length) return null;
+
   const scrollProducts = (direction) => {
     const element = rail.current;
     if (!element) return;
@@ -72,14 +98,7 @@ export default function AmazingDeals() {
         </header>
 
         <div ref={rail} tabIndex={0} aria-label="محصولات پیشنهادی؛ برای دیدن محصولات بیشتر پیمایش کنید" className="flex min-w-0 flex-1 snap-x snap-mandatory gap-0.5 overflow-x-auto overscroll-x-contain scroll-smooth scrollbar-hide focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">
-          {!items.length ? Array.from({ length: 6 }, (_, index) => (
-            <div key={index} aria-hidden="true" className="flex w-[148px] shrink-0 flex-col gap-4 bg-white p-3 md:first:rounded-r-xl md:[&:nth-last-child(2)]:rounded-l-xl md:w-[180px]">
-              <div className="h-32 animate-pulse rounded-lg bg-[var(--accent-dim)]" />
-              <div className="h-4 animate-pulse rounded bg-gray-100" />
-              <div className="h-4 w-2/3 animate-pulse rounded bg-gray-100" />
-              <div className="mt-3 h-5 animate-pulse rounded bg-[var(--accent-dim)]" />
-            </div>
-          )) : items.map((product) => (
+          {items.map((product) => (
             <CardLink key={product._id} href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`} className="group relative flex w-[148px] shrink-0 snap-start flex-col bg-white p-3 md:first:rounded-r-xl md:[&:nth-last-child(2)]:rounded-l-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] md:w-[180px] md:p-4">
               <div className="relative mb-4 aspect-square w-full overflow-hidden rounded-md">
                 <Image src={product.thumbnail?.url || "/logo.png"} alt={product.title} fill unoptimized className="scale-105 object-cover transition-transform group-hover:scale-110" />

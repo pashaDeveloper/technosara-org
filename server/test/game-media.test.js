@@ -2,6 +2,15 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { xboxImages, sonyImages, read } = require('../services/gameMedia.service');
 
+test('Sony screenshot selection excludes covers and repeated images', () => {
+  const shot = { role: 'SCREENSHOT', type: 'IMAGE', url: 'https://images.example.com/shot.jpg' };
+  const cache = { game: { __typename: 'Product', id: 'TEST', media: [
+    shot, shot, { role: 'MASTER', url: 'https://images.example.com/card.jpg' }
+  ] } };
+  const html = '<script type="application/json">' + JSON.stringify({ cache }) + '</script>';
+  assert.deepEqual(sonyImages(html, 'https://store.playstation.com/en-us/product/TEST', 'screenshots').screenshots, [shot.url]);
+});
+
 test('Xbox covers prefer posters and fall back only to portrait branded art', () => {
   const Images = [
     { ImagePurpose: 'BoxArt', Width: 900, Height: 900, Uri: '//example.com/square' },

@@ -31,7 +31,7 @@ export default function StepSignUp() {
   const submit = async (values) => {
     if (isLoading) return;
     if (currentStep < 5) { await goToStep(currentStep + 1); return; }
-    const body = { name: values.name.trim(), username: values.email.trim().toLowerCase(),
+    const body = { name: values.name.trim(), email: values.email.trim().toLowerCase(),
       password: values.password, confirmPassword: values.confirmPassword, avatarUrl: values.avatarUrl?.trim() || '' };
     try {
       const result = await signup(body).unwrap();
@@ -39,7 +39,7 @@ export default function StepSignUp() {
       toast.success(result.description || 'ثبت‌نام با موفقیت انجام شد');
       navigate('/signin');
     } catch (error) {
-      toast.error(error.data?.message || error.description || 'ثبت‌نام ناموفق بود؛ اتصال به سرور را بررسی کنید');
+      toast.error(error.data?.description || error.data?.message || error.description || 'ثبت‌نام ناموفق بود؛ اتصال به سرور را بررسی کنید');
     }
   };
   const props = { register, errors, nextStep: () => goToStep(currentStep + 1), prevStep: () => goToStep(currentStep - 1) };

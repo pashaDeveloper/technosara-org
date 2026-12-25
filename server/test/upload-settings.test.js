@@ -14,6 +14,7 @@ async function serve(t, app) {
 }
 
 test('admin video import downloads the source and uses the game video upload pipeline', async t => {
+  const principal = require('./accountFixture')(t);
   const previous = process.env.TOKEN_SECRET;
   process.env.TOKEN_SECRET = 'video-import-test';
   t.after(() => { if (previous === undefined) delete process.env.TOKEN_SECRET; else process.env.TOKEN_SECRET = previous; });
@@ -39,7 +40,7 @@ test('admin video import downloads the source and uses the game video upload pip
     body: JSON.stringify({ fieldName: 'video', gameTitle: 'Test Game', url: source }) };
   assert.equal((await fetch(url, request)).status, 401);
   assert.equal(download.mock.callCount(), 0);
-  const token = require('jsonwebtoken').sign({ role: 'admin' }, process.env.TOKEN_SECRET);
+  const token = require('jsonwebtoken').sign(principal('admin'), process.env.TOKEN_SECRET);
   request.headers.Authorization = `Bearer ${token}`;
   const response = await fetch(url, request);
   assert.equal(response.status, 200);
@@ -136,6 +137,7 @@ test('video upload compresses the stored asset, generates a preview, and registe
 });
 
 test('settings API persists global values, previews without uploading, and enforces admin access', async t => {
+  const principal = require('./accountFixture')(t);
   const jwt = require('jsonwebtoken');
   const Model = require('mongoose').model('UploadSettings');
   let saved;
@@ -143,7 +145,7 @@ test('settings API persists global values, previews without uploading, and enfor
   t.mock.method(Model, 'findByIdAndUpdate', async (id, update) => { assert.equal(id, 'global'); saved = update.values; });
   const previous = process.env.TOKEN_SECRET; process.env.TOKEN_SECRET = 'test-upload-settings-secret';
   t.after(() => { if (previous === undefined) delete process.env.TOKEN_SECRET; else process.env.TOKEN_SECRET = previous; });
-  const auth = role => ({ authorization: 'Bearer ' + jwt.sign({ role }, process.env.TOKEN_SECRET) });
+  const auth = role => ({ authorization: 'Bearer ' + jwt.sign(principal(role), process.env.TOKEN_SECRET) });
   const app = express(); app.use(express.json()); app.use('/', require('../routes/uploadSettings.route'));
   const base = await serve(t, app);
   assert.equal((await fetch(base)).status, 401);

@@ -1,4 +1,5 @@
 import Auth from "./auth";
+import Header from "@/components/shared/header/Header";
 import { CardNavigation } from "@/components/shared/CardLink";
 import Providers from "./providers";
 import "./globals.css";
@@ -37,7 +38,12 @@ export default function RootLayout({ children }) {
     <html lang="fa" dir="rtl">
       <body>
         <Providers>
-          <CardNavigation><Auth>{children}</Auth></CardNavigation>
+          <CardNavigation>
+            <Auth>
+              <Header />
+              {children}
+            </Auth>
+          </CardNavigation>
           <Toaster />
         </Providers>
       </body>

@@ -22,7 +22,7 @@ export const nabApi = createApi({
     return result.data === undefined ? result : { ...result, data: preferStoredImages(legacy ? localizedNames(result.data) : result.data) };
   },
   tagTypes: [
-    "User", "Setup",
+    "User", "Setup", "Accounts",
     "Admin",
     "Product",
     "Brand",

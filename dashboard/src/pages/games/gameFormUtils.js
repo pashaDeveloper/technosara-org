@@ -59,6 +59,7 @@ export function providerFormValues(game) {
  result.title = game.name;
  result.slug = englishSlug(game.name || '');
  for(const field of definition.fields) if(!['multiple','relation'].includes(field.type) && Object.hasOwn(game,field.key)) {
+   if (field.key === 'screenshots') continue;
    let value = game[field.key];
    if (value == null || value === 'null') {
      value = field.type === 'json' ? (['rating','playtime'].includes(field.key) ? {} : []) : field.type === 'checkbox' ? false : '';
@@ -71,6 +72,7 @@ export function providerFormValues(game) {
    }
    result[field.key]=field.type==='json'?JSON.stringify(value,null,2):value;
  }
+ result.screenshots = '[]';
  if(game.release_date) result.status=game.release_date>new Date().toISOString().slice(0,10)?'upcoming':'released';
  return result;
 }

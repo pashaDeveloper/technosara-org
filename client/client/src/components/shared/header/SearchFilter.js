@@ -21,7 +21,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Modal from "../Modal";
 import { useGetProductsQuery } from "@/services/product/productApi";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import SearchCard from "../skeletonLoading/SearchCard";
 import { toast } from "react-hot-toast";
 
@@ -35,6 +35,11 @@ const SearchFilter = () => {
   } = useGetProductsQuery();
   const products = useMemo(() => productsData?.data || [], [productsData]);
   const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    setOpen(false);
+    setSearchTerm("");
+  }, [pathname]);
 
   useEffect(() => {
     if (productsError) {

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FiShoppingCart, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiArrowRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Container from "../shared/Container";
 import css from "./Slider.module.css";
 import gameSlides from "./gameSlides.json";
-import previews from "./sliderPreviews.json";
+import HomeImage from "./HomeImage";
 
 const api = (process.env.NEXT_PUBLIC_BASE_URL || "/api").replace(/\/$/, "");
 const fallback = { seconds: 5, slides: [gameSlides[0], {
@@ -17,26 +17,20 @@ const fallback = { seconds: 5, slides: [gameSlides[0], {
   link: "/games", button: "مرور بازی‌ها", color: "#f5c5df", fit: "contain",
 }, gameSlides[2]] };
 
-function SlideImage({ image, active }) {
-  const preview = previews[image];
+function SlideImage({ image, active, priority, onPreview, onReady }) {
   const [started, setStarted] = useState(active);
-  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (active) setStarted(true);
   }, [active]);
   if (!active && !started) return null;
-  return (
-    <div className={css.layers} data-loaded={loaded}>
-      {preview && <img className={css.preview} src={preview} alt="" draggable={false} />}
-      <img alt="" draggable={false} className={css.original}
-        onLoad={() => setLoaded(true)}
-        src={image.startsWith("/api/") ? api + image.slice(4) : image} />
-    </div>
-  );
+  return <HomeImage image={image} priority={priority} onPreview={onPreview} onSettled={onReady} />;
 }
 
-export default function Banner1() {
-  const [config, setConfig] = useState(null);
+export default function Banner1({ initialConfig = null }) {
+  const [config, setConfig] = useState(initialConfig);
+  const [hasPreview, setHasPreview] = useState(false);
+  const [ready, setReady] = useState(false);
+  const markReady = useCallback(() => setReady(true), []);
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -50,23 +44,24 @@ export default function Banner1() {
   useEffect(() => {
     const controller = new AbortController();
     setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (initialConfig) return;
     fetch(api + "/slider", { signal: controller.signal, cache: "no-store" })
       .then(response => response.json())
       .then(data => setConfig(Array.isArray(data?.slides) ? data : fallback))
       .catch(() => { if (!controller.signal.aborted) setConfig(fallback); });
     return () => controller.abort();
-  }, []);
+  }, [initialConfig]);
 
   useEffect(() => {
-    if (!seconds || count < 2 || reducedMotion || hover || focus) return;
+    if (!ready || !seconds || count < 2 || reducedMotion || hover || focus) return;
     const timer = setTimeout(() => {
       setDirection(1);
       setIndex((index + 1) % count);
     }, seconds * 1000);
     return () => clearTimeout(timer);
-  }, [count, seconds, index, reducedMotion, hover, focus]);
+  }, [ready, count, seconds, index, reducedMotion, hover, focus]);
 
-  if (!config) return <Container><div className={css.loading} /></Container>;
+  if (!config) return <Container><div className={css.skeleton} aria-busy="true" /></Container>;
   if (!slide) return null;
   const move = step => {
     if (!step || count < 2) return;
@@ -76,7 +71,7 @@ export default function Banner1() {
 
   return (
     <Container>
-      <section dir="rtl" className={css.hero} style={{ "--tone": slide.color }}
+      <section dir="rtl" className={css.hero} aria-busy={!ready && !hasPreview} style={{ "--tone": slide.color }}
         aria-label="پیشنهادهای تکنوسرا" aria-roledescription="اسلایدر"
         onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
         onFocus={event => setFocus(event.target.matches(":focus-visible"))}
@@ -96,16 +91,17 @@ export default function Banner1() {
                 <h2 dir="auto">{item.title}</h2>
                 {item.label && <strong>{item.label}</strong>}
                 {item.description && <p>{item.description}</p>}
-                <Link tabIndex={i === index ? 0 : -1} className={css.cta} href={item.link}>
-                  {item.button}{item.link.startsWith("/games") ? <FiChevronLeft className={css.ctaArrow} size={19} /> : <FiShoppingCart size={19} />}
-                </Link>
               </div>
               <div className={css.art} data-fit={item.fit} data-zoomed={item.zoom > 1} style={{ "--zoom": item.zoom ?? 1 }}>
-                <SlideImage key={item.image} image={item.image} active={i === index} />
+                <SlideImage key={item.image} image={item.image} active={i === index} priority={i === 0} onPreview={setHasPreview} onReady={markReady} />
               </div>
             </article>
           ))}
         </div>
+        <Link className={css.cta} href={slide.link}
+          aria-label={[slide.button, slide.title].filter(Boolean).join(" – ")}>
+          <FiArrowRight size={24} aria-hidden="true" />
+        </Link>
         {count > 1 && <>
           <button className={css.prev} aria-label="اسلاید قبلی" onClick={() => move(-1)}><FiChevronRight /></button>
           <button className={css.next} aria-label="اسلاید بعدی" onClick={() => move(1)}><FiChevronLeft /></button>

@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const router = require('../routes/homeServices.route');
 
 test('home services preserve published order, edits and empty lists', async t => {
+  const principal = require('./accountFixture')(t);
   process.env.TOKEN_SECRET = 'test-home-services';
   let saved;
   const model = mongoose.model('HomeServices');
@@ -24,7 +25,7 @@ test('home services preserve published order, edits and empty lists', async t =>
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + jwt.sign({ role }, process.env.TOKEN_SECRET),
+      Authorization: 'Bearer ' + jwt.sign(principal(role), process.env.TOKEN_SECRET),
     },
     body: JSON.stringify({ items }),
   });

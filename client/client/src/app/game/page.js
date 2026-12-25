@@ -22,6 +22,8 @@ import { gameUrl } from "@/libs/gameUrl";
 import GameDetailSkeleton from "./GameDetailSkeleton";
 import "./game-detail.css";
 
+const showGameEditions = false;
+
 const characterRoles = { protagonist: 'قهرمان', antagonist: 'شخصیت مقابل', supporting: 'شخصیت فرعی', character: 'شخصیت بازی' };
 
 function storyImagePreview(src) {
@@ -179,7 +181,7 @@ export default function GameDetail() {
               <GameGallery game={game} />
               <section className="edge-main edge-game-introduction">
                 <GameDescription game={game}>
-                  <GameEditions key={game.id} editions={game.editions} dlc={game.dlc} />
+                  {showGameEditions && <GameEditions key={game.id} editions={game.editions} dlc={game.dlc} />}
                   <SimilarGames games={game.similar_games} />
                   {game.missions?.length > 0 && <section className="mt-4 mb-2" aria-label="مراحل داستانی">
                     <h2 className="mb-3 text-base font-normal">مراحل داستانی</h2>

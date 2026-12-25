@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const router = require('../routes/slider.route');
 
 test('only admins publish and hidden slides stay private', async t => {
+  const principal = require('./accountFixture')(t);
   process.env.TOKEN_SECRET = 'test-slider-secret';
   let stored;
   const model = mongoose.model('HomeSlider');
@@ -21,7 +22,7 @@ test('only admins publish and hidden slides stay private', async t => {
     method: body ? 'PATCH' : 'GET',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + jwt.sign({ role }, process.env.TOKEN_SECRET),
+      Authorization: 'Bearer ' + jwt.sign(principal(role), process.env.TOKEN_SECRET),
     },
     body: JSON.stringify(body),
   });

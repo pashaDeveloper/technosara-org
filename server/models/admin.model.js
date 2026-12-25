@@ -14,6 +14,10 @@ const addressInfoSchema = new mongoose.Schema({
 });
 const schema = new mongoose.Schema({
   ...baseSchema.obj,
+  sessionVersion: { type: Number, default: 0 },
+  accessChangedAt: Date,
+  accessChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+  accessReason: String,
   name: {
     type: String,
     required: true,

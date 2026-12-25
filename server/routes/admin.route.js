@@ -8,6 +8,7 @@ const router = express.Router();
 const adminUploadFields = [{ name: "avatar", maxCount: 1 }];
 const adminAccess = [verify, authorize("superAdmin", "admin")];
 const ownerAccess = [...adminAccess, authorize("superAdmin")];
+router.use('/accounts', ...ownerAccess, require('./accounts.route'));
 router.get('/api-tokens', ...ownerAccess, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ data: require('../services/apiTokens.service').status() });

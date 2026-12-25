@@ -17,6 +17,7 @@
 
 import React from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import Container from "../Container";
 import Image from "next/image";
 import Categories from "./Categories";
@@ -26,18 +27,20 @@ import MyCart from "./MyCart";
 
 const Header = () => {
   const pathname = usePathname();
+  if (/^\/(auth|dashboard|unauthorized)(\/|$)/.test(pathname)) return null;
   return (
     <Container className="">
-      <nav data-home-header={pathname === "/" ? "" : undefined} className="rounded-xl py-1 md:px-4 md:py-2 flex flex-row flex-wrap items-center gap-y-1 justify-between">
+      <nav data-home-header="" className="rounded-xl py-1 md:px-4 md:py-2 flex flex-row flex-wrap items-center gap-y-1 justify-between">
         <div className="flex flex-row gap-x-2 md:gap-x-4 items-center relative">
-          <Image
-            src="/logo.png"
-            alt="نشان فروشگاه"
-            width={180}
-            height={40}
-            className="order-2 block h-10 w-20 shrink-0 object-contain md:order-none md:h-12 md:w-32 cursor-pointer"
-            onClick={() => window.open("/", "_self")}
-          />
+          <Link href="/" className="order-2 shrink-0 md:order-none">
+            <Image
+              src="/logo.png"
+              alt="نشان فروشگاه"
+              width={180}
+              height={40}
+              className="block h-10 w-20 object-contain md:h-12 md:w-32"
+            />
+          </Link>
 
           <div className="hidden md:block border-l h-7 rounded" />
 

@@ -33,7 +33,7 @@ async function recover(id, fetcher = fetch) {
   const warnings = [];
   let source = record.gamebrain_source;
   const hasMainVideo = value => videos(value?.videos).length > 0 || Boolean(videoUrl(value?.micro_trailer));
-  if (record.id && (!source || ['release_date', 'developer', 'image'].some(field => !record[field] && !source[field]) || (!record.screenshots?.length && !source.screenshots?.length) || (!hasMainVideo(record) && !hasMainVideo(source)))) {
+  if (record.id && (!source || ['release_date', 'developer', 'image'].some(field => !record[field] && !source[field]) || (!hasMainVideo(record) && !hasMainVideo(source)))) {
     try { source = await require('./gamebrain.service').details(String(record.id)); }
     catch { warnings.push('source_unavailable'); }
   }
@@ -92,24 +92,9 @@ async function recover(id, fetcher = fetch) {
       if (response.ok && response.headers.get('content-type')?.startsWith('image/')) updates.detail_poster = poster;
     } catch { warnings.push('poster_unavailable'); }
   }
-  const originals = (source.screenshots || []).map(image).filter(Boolean);
-  const filterScreenshots = require('../utils/gameScreenshots').filterScreenshots;
-  const hasVideoThumbnail = record.video_source_keys?.some(row => /\/(gameplay|trailer)\/thumbnail-/.test(row.thumbnail));
-  if (!record.screenshots?.length && originals.length && !hasVideoThumbnail) {
-    const shots = await filterScreenshots(originals);
-    if (shots.length) updates.screenshots = shots;
-  }
-  else if (record.screenshots?.length) {
-    const next = [];
-    for (const [index, value] of record.screenshots.entries()) {
-      if (await missing(value)) {
-        if (originals[index]) next.push(originals[index]);
-        else warnings.push('screenshot_source_missing');
-      } else next.push(value);
-    }
-    if (JSON.stringify(next) !== JSON.stringify(record.screenshots)) {
-      updates.screenshots = await filterScreenshots(next, record.screenshots);
-    }
+  // Gallery order is user-selected and does not correspond to GameBrain indexes.
+  for (const url of record.screenshots || []) {
+    if (await missing(url)) warnings.push('screenshot_source_missing');
   }
   if (record.platform_covers?.length) {
     const covers = [];

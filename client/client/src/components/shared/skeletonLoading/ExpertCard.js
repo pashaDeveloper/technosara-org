@@ -17,22 +17,14 @@ import React from "react";
 
 const ExpertCard = () => {
   return (
-    <section className="flex flex-col gap-y-4">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="h-[96px] bg-gray-200 animate-pulse rounded" />
-        <div className="h-[96px] bg-gray-200 animate-pulse rounded" />
-        <div className="h-[96px] bg-gray-200 animate-pulse rounded" />
-        <div className="h-[96px] bg-gray-200 animate-pulse rounded" />
-      </div>
-      <div className="flex flex-col gap-y-2.5">
-        <div className="flex flex-row gap-x-2">
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-        </div>
-        <div className="h-6 rounded bg-gray-200 animate-pulse" />
-        <div className="flex flex-row justify-between">
-          <div className="h-4 w-24 rounded-primary bg-gray-200 animate-pulse" />
-          <div className="h-4 w-16 rounded-primary bg-gray-200 animate-pulse" />
+    <section aria-hidden="true" className="flex min-w-0 flex-col gap-3 rounded-lg border border-transparent p-2 md:gap-4 md:p-4">
+      <div className="aspect-square w-full rounded bg-gray-200" />
+      <div className="flex min-w-0 flex-col gap-2 md:gap-4">
+        <div className="h-5 w-3/4 rounded bg-gray-200 md:h-6" />
+        <div className="h-5 rounded bg-gray-200" />
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="h-6 w-[84px] rounded bg-gray-200 md:h-[30px] md:w-28" />
+          <div className="h-3.5 w-[78px] rounded bg-gray-200 md:h-4 md:w-[88px]" />
         </div>
       </div>
     </section>

@@ -53,15 +53,6 @@ exports.signUp = async (req, res) => {
     };
   }
 
-  if (!avatar.url) {
-    return res.status(400).json({
-      acknowledgement: false,
-      message: "Bad Request",
-      description: "Avatar is required for admin sign-up",
-      isSuccess: false
-    });
-  }
-
   const first = await exports.needsSetup();
   const admin = await Admin.create({
     name, email, password, avatar,
@@ -127,6 +118,7 @@ exports.signIn = async (req, res) => {
     email: admin.email,
     role: admin.role,
     status: admin.status,
+    sessionVersion: admin.sessionVersion,
   });
 
   return res.status(200).json({

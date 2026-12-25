@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import HomeImage from "./HomeImage";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { TbDeviceGamepad2, TbRobot, TbShoppingBag, TbTool } from "react-icons/tb";
 import Container from "../shared/Container";
@@ -13,29 +14,43 @@ const fallback = [
   { title: "تعمیرات", Icon: TbTool },
 ];
 
-export default function HomeServices() {
-  const [items, setItems] = useState(null);
+export default function HomeServices({ initialItems = null }) {
+  const [items, setItems] = useState(initialItems);
+  const [done, setDone] = useState(() => new Set());
+  const markDone = useCallback(image => {
+    setDone(previous => previous.has(image) ? previous : new Set(previous).add(image));
+  }, []);
+  const reveal = items?.every(item => !item.banner || !item.image || done.has(item.image));
   useEffect(() => {
+    if (initialItems) return;
     const controller = new AbortController();
     fetch(api + "/home-services", { signal: controller.signal, cache: "no-store" })
       .then(response => response.json())
       .then(data => setItems(Array.isArray(data?.items) ? data.items : fallback))
       .catch(() => { if (!controller.signal.aborted) setItems(fallback); });
     return () => controller.abort();
-  }, []);
+  }, [initialItems]);
 
-  if (!items?.length) return null;
+  const grid = "grid grid-cols-2 gap-2 md:gap-3 " + ((items?.length ?? 5) === 5 ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4");
+  if (items === null) return (
+    <Container>
+      <div aria-busy="true" dir="rtl" className={grid}>
+        {Array.from({ length: 5 }, (_, i) => <div key={i} className={"aspect-[3/1] rounded bg-gray-200 " + (i === 0 ? "col-span-2 md:col-span-1" : "")} />)}
+      </div>
+    </Container>
+  );
+  if (!items.length) return null;
   return (
     <Container dir="rtl" aria-label="خدمات فروشگاه">
-      <ul className={"grid grid-cols-2 gap-2 md:gap-3 " + (items.length === 5 ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4")}>
+      <ul className={grid}>
         {items.map(({ title, image, link, Icon, banner }, i) => {
           const Tag = link ? Link : "div";
           const src = image?.startsWith("/api/") ? api + image.slice(4) : image;
-          if (banner) return (
+          if (banner && image) return (
             <li key={i} className={i === 0 && items.length === 5 ? "col-span-2 md:col-span-1" : ""}>
               <Tag {...(link ? { href: link } : {})}
                 className="block focus-visible:outline-2 [-webkit-tap-highlight-color:transparent]">
-                <img alt={title} src={src} width={1629} height={543} className="block h-auto w-full rounded-[4px]" />
+                <HomeImage key={image} image={image} alt={title} banner priority reveal={reveal} onSettled={markDone} />
               </Tag>
             </li>
           );

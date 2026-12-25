@@ -32,13 +32,11 @@ export default function GameCatalog() {
       <PlatformBadges platforms={options.data?.data?.platforms}
         hrefFor={id => `/games?platform=${encodeURIComponent(id)}`} className="max-md:rounded-none max-md:border-x-0" showAll={false} loading={options.isLoading} />
       {isFetching ? (
-        <div aria-hidden="true" className="flex gap-3 overflow-hidden px-4 pb-3 motion-safe:animate-pulse md:-mx-5">
+        <div aria-hidden="true" className="flex gap-3 overflow-hidden px-4 pb-6 motion-safe:animate-pulse md:-mx-5">
           {Array.from({ length: 7 }, (_, index) => (
             <div key={index} className="flex w-44 shrink-0 flex-col gap-2 md:w-56">
-              <div className="relative aspect-square rounded-lg bg-[var(--bg-3)]">
-                <div className="absolute bottom-2 left-2 h-5 w-20 rounded bg-[var(--ring)]" />
-              </div>
-              <div className="h-5 w-3/4 self-end rounded bg-[var(--bg-3)]" />
+              <div className="aspect-square rounded bg-gray-200" />
+              <div className="h-5 md:h-6 w-3/4 self-end rounded bg-gray-200" />
             </div>
           ))}
         </div>
