@@ -27,4 +27,18 @@ async function filterScreenshots(urls, existing = []) {
   return urls.filter(url => previous.has(url) || accepted.get(url));
 }
 
-module.exports = { isPortrait, filterScreenshots };
+async function screenshotSample(url) {
+  try {
+    const { buffer } = await remote.download(url);
+    const image = sharp(buffer, { limitInputPixels: 40000000 }).rotate();
+    const { width, height, orientation } = await image.metadata();
+    const ratio = orientation >= 5 && orientation <= 8 ? height / width : width / height;
+    const pixels = await image.resize(64, 36, { fit: 'fill' }).flatten()
+      .toColourspace('srgb').raw().toBuffer();
+    return { ratio, pixels: pixels.toString('base64') };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { isPortrait, filterScreenshots, screenshotSample };

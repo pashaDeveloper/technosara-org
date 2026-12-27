@@ -48,7 +48,7 @@ const Card = ({ index, product, ...rest }) => {
     >
       <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-md bg-white md:w-full">
         <Image
-          src={product?.thumbnail?.url || "/logo.png"}
+          src={product?.thumbnail?.url || "/logo.webp"}
           unoptimized
           alt={product?.title}
           fill

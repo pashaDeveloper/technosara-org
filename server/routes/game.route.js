@@ -134,6 +134,16 @@ router.post('/media/video-source', verify, authorize('superAdmin', 'admin'), asy
   try { res.json({ data: await require('../services/gameVideoSources.service').read(req.body) }); }
   catch (error) { next(error); }
 });
+router.post('/media/screenshot-samples', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
+  const urls = req.body?.urls;
+  if (!Array.isArray(urls) || urls.length > 4 || urls.some(url => typeof url !== 'string')) {
+    return res.sendStatus(400);
+  }
+  try {
+    const { screenshotSample } = require('../utils/gameScreenshots');
+    res.json({ data: await Promise.all(urls.map(screenshotSample)) });
+  } catch (error) { next(error); }
+});
 router.post('/media/source', verify, authorize('superAdmin', 'admin'), async (req, res, next) => {
   try { res.json({ data: await require('../services/gameMedia.service').read(req.body) }); }
   catch (error) { next(error); }

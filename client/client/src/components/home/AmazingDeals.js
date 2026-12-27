@@ -101,7 +101,7 @@ export default function AmazingDeals() {
           {items.map((product) => (
             <CardLink key={product._id} href={`/product?product_id=${encodeURIComponent(product._id)}&product_title=${encodeURIComponent(product.title)}`} className="group relative flex w-[148px] shrink-0 snap-start flex-col bg-white p-3 md:first:rounded-r-xl md:[&:nth-last-child(2)]:rounded-l-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] md:w-[180px] md:p-4">
               <div className="relative mb-4 aspect-square w-full overflow-hidden rounded-md">
-                <Image src={product.thumbnail?.url || "/logo.png"} alt={product.title} fill unoptimized className="scale-105 object-cover transition-transform group-hover:scale-110" />
+                <Image src={product.thumbnail?.url || "/logo.webp"} alt={product.title} fill unoptimized className="scale-105 object-cover transition-transform group-hover:scale-110" />
               </div>
               <h3 className="mb-3 truncate text-xs leading-5 text-gray-800 md:text-sm md:leading-6">{product.title}</h3>
               <p title={product.summary} className="mb-3 line-clamp-1 text-xs leading-5 text-gray-500">{product.summary}</p>

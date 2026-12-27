@@ -34,7 +34,7 @@ const Header = () => {
         <div className="flex flex-row gap-x-2 md:gap-x-4 items-center relative">
           <Link href="/" className="order-2 shrink-0 md:order-none">
             <Image
-              src="/logo.png"
+              src="/logo.webp"
               alt="نشان فروشگاه"
               width={180}
               height={40}
