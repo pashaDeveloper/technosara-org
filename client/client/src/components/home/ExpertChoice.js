@@ -15,6 +15,7 @@
 
 "use client";
 
+import { displayImage } from "@/libs/displayImage";
 import { formatToman } from "@/libs/currency";
 import React, { useEffect, useMemo } from "react";
 import Container from "../shared/Container";
@@ -65,8 +66,8 @@ const ExpertChoice = ({ className }) => {
                     {product.gallery.map((thumbnail, idx) => (
                       <Image
                         key={idx}
-                        src={thumbnail?.url}
-                        alt={thumbnail?.public_id}
+                        src={displayImage(thumbnail?.url, 540)}
+                        alt={product.title || ""}
                         width={296}
                         height={200}
                         quality={90}
@@ -96,7 +97,7 @@ const ExpertChoice = ({ className }) => {
                       <p title={product?.summary} className="line-clamp-1 text-xs leading-5 text-gray-500">{product?.summary}</p>
                       <div className="flex flex-row flex-wrap gap-2 items-end justify-between">
                         <span className="flex items-center border-2 border-green-500 rounded py-1 px-1.5 md:py-1.5 md:px-2.5 text-xs md:text-sm font-medium">
-                          <span className="text-green-500 !leading-none">
+                          <span className="text-green-700 !leading-none">
                             {formatToman(product?.price)}
                           </span>
                         </span>

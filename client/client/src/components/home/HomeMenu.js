@@ -141,7 +141,7 @@ export function MobileMenu() {
           {category ? <button className="flex items-center gap-3 text-lg font-bold" onClick={() => select(null)}>
             <TbArrowRight />منوی اصلی
           </button> : <Link href="/" onClick={close}>
-            <Image src="/logo.webp" width={120} height={44} className="h-11 object-contain" alt="تکنوسرا" />
+            <Image src="/logo.card.webp" width={120} height={44} className="h-11 object-contain" alt="تکنوسرا" />
           </Link>}
           <button aria-label="بستن منو" className="p-2" onClick={close}><TbX size={25} /></button>
         </div>

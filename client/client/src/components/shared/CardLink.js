@@ -18,7 +18,7 @@ export function CardProgress() {
 }
 
 function PageLoader({ loading }) {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (loading) {

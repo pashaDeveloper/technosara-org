@@ -15,6 +15,7 @@
 
 "use client";
 
+import { displayImage } from "@/libs/displayImage";
 import { formatToman } from "@/libs/currency";
 import React, { useEffect } from "react";
 import StarRating from "./StarRating";
@@ -48,7 +49,7 @@ const Card = ({ index, product, ...rest }) => {
     >
       <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-md bg-white md:w-full">
         <Image
-          src={product?.thumbnail?.url || "/logo.webp"}
+          src={displayImage(product?.thumbnail?.url || "/logo.webp")}
           unoptimized
           alt={product?.title}
           fill
@@ -95,7 +96,7 @@ const Card = ({ index, product, ...rest }) => {
           <p title={product?.summary} className="line-clamp-1 text-xs leading-5 text-gray-500">{product?.summary}</p>
           <div className="flex flex-row flex-wrap gap-2 items-end justify-between mt-auto">
             <span className="flex items-center border-2 border-green-500 rounded py-1 px-1.5 md:py-1.5 md:px-2.5 text-xs md:text-sm font-medium">
-              <span className="text-green-500 !leading-none">
+              <span className="text-green-700 !leading-none">
                 {formatToman(product?.price)}
               </span>
             </span>

@@ -23,7 +23,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { brand } from "@/config/brand";
 
-const enamadSealHtml = `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9094590&Code=4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9094590&Code=4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB' alt='' style='cursor:pointer' code='4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB'></a>`;
+const enamadSealHtml = `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9094590&Code=4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9094590&Code=4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB' alt='استعلام نماد اعتماد الکترونیکی' style='cursor:pointer' code='4AiLgRRcBKaBbjtCaDj0KGmlPIi5wXfB'></a>`;
 
 const Footer = () => {
   const router = useRouter();
@@ -164,7 +164,7 @@ const Footer = () => {
           dangerouslySetInnerHTML={{ __html: enamadSealHtml }}
         />
         <hr />
-        <p className="text-center">&copy; {year} تکنوسرا. همه حقوق محفوظ است.</p>
+        <p className="text-center text-slate-600">&copy; {year} تکنوسرا. همه حقوق محفوظ است.</p>
       </div>
     </footer>
   );

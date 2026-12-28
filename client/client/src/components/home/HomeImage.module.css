@@ -2,6 +2,7 @@
 .art { height: 100%; }
 .banner { aspect-ratio: 3 / 1; overflow: hidden; border-radius: 4px; }
 .banner[data-stage="skeleton"] { background: #e5e7eb; }
+.art[data-stage] img { opacity: 1; }
 .banner .label {
   display: grid;
   place-items: center;

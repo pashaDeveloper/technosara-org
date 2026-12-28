@@ -1,5 +1,6 @@
 "use client";
 
+import { displayImage } from "@/libs/displayImage";
 import HorizontalScroll from "../shared/HorizontalScroll";
 import Link from "next/link";
 import Image from "next/image";
@@ -42,6 +43,6 @@ export default function PlatformBadges({ platforms = [], value = "", onChange, h
 
 export function PlatformImage({ platform }) {
   const src = imageUrl(platform.image);
-  if (src) return <Image src={src} width={44} height={44} alt="" unoptimized className="h-11 w-11 object-contain" />;
+  if (src) return <Image src={displayImage(src, 96)} width={44} height={44} alt="" unoptimized className="h-11 w-11 object-contain" />;
   return null;
 }

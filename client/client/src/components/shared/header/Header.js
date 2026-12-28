@@ -36,7 +36,7 @@ const Header = () => {
         <div className="flex flex-row gap-x-1 md:gap-x-4 items-center relative">
           <Link href="/" className={`${effects.shine} order-2 shrink-0 md:order-none`}>
             <Image
-              src="/logo.webp"
+              src="/logo.card.webp"
               alt="نشان فروشگاه"
               width={180}
               height={40}

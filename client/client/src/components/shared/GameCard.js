@@ -11,7 +11,7 @@ export default function GameCard({ game, compact = false, priority = false }) {
   const content = (
     <>
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
-        {image.src ? <ProgressiveGameImage {...image} alt="" fill priority={priority} loading={priority ? "eager" : "lazy"} /> : <div aria-hidden="true" className="absolute inset-0 bg-gray-200 motion-safe:animate-pulse" />}
+        {image.src ? <ProgressiveGameImage {...image} card alt="" fill priority={priority} loading={priority ? "eager" : "lazy"} /> : <div aria-hidden="true" className="absolute inset-0 bg-gray-200 motion-safe:animate-pulse" />}
         {Number.isFinite(score) && score > 0 && (
           <div className="absolute bottom-2 left-2 flex rounded-md bg-black/75 px-2 py-1">
             <StarRating rating={score * 5} />

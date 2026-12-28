@@ -19,29 +19,28 @@ const fallback = { seconds: 5, slides: [gameSlides[0], {
   link: "/games", button: "مرور بازی‌ها", color: "#f5c5df", fit: "contain",
 }, gameSlides[2]] };
 
-function SlideImage({ image, active, priority, onPreview, onReady }) {
+function SlideImage({ image, active, priority, onReady }) {
   const [started, setStarted] = useState(active);
   useEffect(() => {
     if (active) setStarted(true);
   }, [active]);
   if (!active && !started) return null;
-  return <HomeImage image={image} priority={priority} onPreview={onPreview} onSettled={onReady} />;
+  return <HomeImage image={image} priority={priority} onSettled={onReady} />;
 }
 
 export default function Banner1({ initialConfig = null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [config, setConfig] = useState(initialConfig);
-  const [hasPreview, setHasPreview] = useState(false);
+  const [config, setConfig] = useState(initialConfig || fallback);
   const [ready, setReady] = useState(false);
   const markReady = useCallback(() => setReady(true), []);
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(1);
+  const [direction, setDirection] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const touch = useRef(null);
-  const { slides, seconds } = config || fallback;
+  const { slides, seconds } = config;
   const count = slides.length;
   const slide = slides[index];
 
@@ -49,11 +48,18 @@ export default function Banner1({ initialConfig = null }) {
     const controller = new AbortController();
     setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (initialConfig) return;
+    const timer = setTimeout(() => controller.abort(), 5000);
     fetch(api + "/slider", { signal: controller.signal, cache: "no-store" })
       .then(response => response.json())
-      .then(data => setConfig(Array.isArray(data?.slides) ? data : fallback))
-      .catch(() => { if (!controller.signal.aborted) setConfig(fallback); });
-    return () => controller.abort();
+      .then(data => {
+        if (controller.signal.aborted || !Array.isArray(data?.slides)) return;
+        setIndex(0);
+        setReady(false);
+        setConfig(data);
+      })
+      .catch(() => {}) // The local slides remain usable when the API is offline.
+      .finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [initialConfig]);
 
   useEffect(() => {
@@ -65,7 +71,6 @@ export default function Banner1({ initialConfig = null }) {
     return () => clearTimeout(timer);
   }, [ready, count, seconds, index, reducedMotion, hover, focus, pending]);
 
-  if (!config) return <Container><div className={css.skeleton} aria-busy="true" /></Container>;
   if (!slide) return null;
   const move = step => {
     if (!step || count < 2) return;
@@ -75,7 +80,7 @@ export default function Banner1({ initialConfig = null }) {
 
   return (
     <Container>
-      <section dir="rtl" className={css.hero} aria-busy={!ready && !hasPreview} style={{ "--tone": slide.color }}
+      <section dir="rtl" className={css.hero} aria-busy={!ready} style={{ "--tone": slide.color }}
         aria-label="پیشنهادهای تکنوسرا" aria-roledescription="اسلایدر"
         onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
         onFocus={event => setFocus(event.target.matches(":focus-visible"))}
@@ -88,7 +93,7 @@ export default function Banner1({ initialConfig = null }) {
           if (Math.abs(dx) > Math.max(50, Math.abs(dy))) move(dx > 0 ? 1 : -1);
           touch.current = null;
         }}>
-        <div className={css.track} style={{ "--direction": direction }}>
+        <div className={css.track} data-moving={direction !== 0} style={{ "--direction": direction || 1 }}>
           {slides.map((item, i) => (
             <article key={i} className={css.panel} data-current={i === index} aria-hidden={i !== index}>
               <div className={css.copy} data-pink={item.color === "#f5c5df"}>
@@ -97,7 +102,7 @@ export default function Banner1({ initialConfig = null }) {
                 {item.description && <p>{item.description}</p>}
               </div>
               <div className={css.art} data-fit={item.fit} data-zoomed={item.zoom > 1} style={{ "--zoom": item.zoom ?? 1 }}>
-                <SlideImage key={item.image} image={item.image} active={i === index} priority={i === 0} onPreview={setHasPreview} onReady={markReady} />
+                <SlideImage key={item.image} image={item.image} active={i === index} priority={i === 0} onReady={markReady} />
               </div>
             </article>
           ))}

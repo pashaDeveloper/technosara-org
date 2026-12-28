@@ -1,16 +1,19 @@
 "use client";
 
+import { displayImage } from "@/libs/displayImage";
 import { smallImage } from "./gameDetailMedia";
 import { useState } from "react";
 import { FiRefreshCw } from "react-icons/fi";
 
-export default function ProgressiveGameImage({ src, preview, alt, className = "", loading, skeleton = false, fill = false, priority = false, retryable = false }) {
+export default function ProgressiveGameImage({ src, preview, alt, className = "", loading, skeleton = false, fill = false, priority = false, card = false, retryable = false }) {
   const [retry, setRetry] = useState(null);
-  const url = retry && retry.src === src ? src + (src.includes("?") ? "&" : "?") + "retry=" + retry.time : src;
+  const [fallback, setFallback] = useState(null);
+  const target = card && fallback !== src ? displayImage(src) : src;
+  const url = retry && retry.src === src ? src + (src.includes("?") ? "&" : "?") + "retry=" + retry.time : target;
   const [loadedSrc, setLoadedSrc] = useState(null);
   const [failedPreview, setFailedPreview] = useState(null);
   const [failedSrc, setFailedSrc] = useState(null);
-  const thumb = preview && preview !== src ? preview : smallImage(src);
+  const thumb = card && !preview?.startsWith("data:") ? "" : preview && preview !== src ? preview : smallImage(src);
   const loaded = loadedSrc === src;
   const failed = failedSrc === src;
   const showPreview = thumb && thumb !== src && failedPreview !== thumb;
@@ -30,7 +33,7 @@ export default function ProgressiveGameImage({ src, preview, alt, className = ""
       </button>}
       {missing && !retryable && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gray-200 text-gray-500">◇</span>}
       <img key={url} className={`edge-image-full motion-safe:transition-opacity ${fill ? "absolute inset-0 h-full w-full object-cover" : ""} ${loaded ? "opacity-100" : "opacity-0"}`} src={url} alt={alt} loading={loading}
-        fetchpriority={priority ? "high" : "auto"} decoding="async" onLoad={() => setLoadedSrc(src)} onError={() => setFailedSrc(src)} />
+        fetchpriority={priority ? "high" : "auto"} decoding="async" onLoad={() => setLoadedSrc(src)} onError={() => target !== src ? setFallback(src) : setFailedSrc(src)} />
     </span>
   );
 }

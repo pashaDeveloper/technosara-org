@@ -1,12 +1,4 @@
-.skeleton, .hero[aria-busy="true"] {
-  background: #e5e7eb;
-  transition: none;
-}
-.hero[aria-busy="true"]::before,
-.hero[aria-busy="true"]::after { content: none; }
-.hero[aria-busy="true"] > *,
-.hero[aria-busy="true"] .panel[data-current="true"] { visibility: hidden; }
-.skeleton, .hero {
+.hero {
   min-height: clamp(390px, 36vw, 472px);
   border-radius: 14px;
 }
@@ -14,7 +6,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  --paper: url("https://res.cloudinary.com/mwig1qpe/image/upload/c_crop,g_north_west,x_80,y_30,w_640,h_140/v1798045453/technosara/home-services/install-77822ef9dbd0.png");
+  --paper: url("https://res.cloudinary.com/mwig1qpe/image/upload/c_crop,g_north_west,x_80,y_30,w_640,h_140/q_auto,f_webp/v1798045453/technosara/home-services/install-77822ef9dbd0.png");
   background: var(--paper) #ffcd99;
   background-blend-mode: multiply;
   transition: background .8s;
@@ -51,17 +43,20 @@
   visibility: hidden;
   pointer-events: none;
   transition: transform .8s ease-in-out, visibility 0s .8s;
-  transform: translateX(calc(var(--direction) * 100%));
+  transform: translate3d(calc(var(--direction) * 100%), 0, 0);
 }
 .panel[data-current="true"] {
   visibility: visible;
   pointer-events: auto;
-  transform: none;
+  transform: translate3d(0, 0, 0);
   transition: none;
+}
+.track[data-moving="true"] .panel[data-current="true"] {
   animation: arrive .8s ease-in-out;
 }
 @keyframes arrive {
-  from { transform: translateX(calc(var(--direction) * -100%)); }
+  from { transform: translate3d(calc(var(--direction) * -100%), 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 .art {
   position: relative;
@@ -179,7 +174,7 @@
 .dots button[aria-current="true"]::after { width: 32px; background: #ea580c; }
 @media (max-width: 900px) {
   /* Reserve the mobile artwork and two lines of description before the API responds. */
-  .skeleton {
+  .hero {
     --lines: 2;
     --zoom: 1.31;
     --art-height: min(90vw, 380px, calc(clamp(185px, 60vw, 275px) * var(--zoom)));
@@ -208,8 +203,8 @@
   .prev::before, .next::before { height: 88px; }
 }
 @media (max-width: 380px) {
-  .skeleton { --lines: 3; --zoom: 1.28; }
+  .hero { --lines: 3; --zoom: 1.28; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel, .panel[data-current="true"], .hero, .dots button::after { animation: none; transition: none; }
+  .panel, .track[data-moving] .panel[data-current="true"], .hero, .dots button::after { animation: none; transition: none; }
 }

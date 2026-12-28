@@ -1,7 +1,7 @@
 "use client";
 
 import HomeImage from "./HomeImage";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TbDeviceGamepad2, TbRobot, TbShoppingBag, TbTool } from "react-icons/tb";
 import Container from "../shared/Container";
@@ -16,11 +16,6 @@ const fallback = [
 
 export default function HomeServices({ initialItems = null }) {
   const [items, setItems] = useState(initialItems);
-  const [done, setDone] = useState(() => new Set());
-  const markDone = useCallback(image => {
-    setDone(previous => previous.has(image) ? previous : new Set(previous).add(image));
-  }, []);
-  const reveal = items?.every(item => !item.banner || !item.image || done.has(item.image));
   useEffect(() => {
     if (initialItems) return;
     const controller = new AbortController();
@@ -50,7 +45,7 @@ export default function HomeServices({ initialItems = null }) {
             <li key={i} className={i === 0 && items.length === 5 ? "col-span-2 md:col-span-1" : ""}>
               <Tag {...(link ? { href: link } : {})}
                 className="block focus-visible:outline-2 [-webkit-tap-highlight-color:transparent]">
-                <HomeImage key={image} image={image} alt={title} banner priority reveal={reveal} onSettled={markDone} />
+                <HomeImage key={image} image={image} alt={title} banner />
               </Tag>
             </li>
           );

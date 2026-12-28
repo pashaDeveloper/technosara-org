@@ -32,7 +32,7 @@ export default function GameCatalog() {
       <PlatformBadges platforms={options.data?.data?.platforms}
         hrefFor={id => `/games?platform=${encodeURIComponent(id)}`} className="max-md:rounded-none max-md:border-x-0" showAll={false} loading={options.isLoading} />
       {isFetching ? (
-        <div aria-hidden="true" className="flex gap-3 overflow-hidden px-4 pb-6 motion-safe:animate-pulse md:-mx-5">
+        <div key="placeholder" aria-hidden="true" className="flex gap-3 overflow-hidden px-4 pb-6 motion-safe:animate-pulse md:-mx-5">
           {Array.from({ length: 7 }, (_, index) => (
             <div key={index} className="flex w-44 shrink-0 flex-col gap-2 md:w-56">
               <div className="aspect-square rounded bg-gray-200" />
@@ -46,9 +46,9 @@ export default function GameCatalog() {
           <button type="button" onClick={refetch} className="mt-3 text-sky-600">تلاش دوباره</button>
         </div>
       ) : !games.length ? <p role="status" className="rounded-xl border p-8 text-center text-sm">بازی‌ای پیدا نشد.</p> : (
-        <div className="relative min-w-0 md:-mx-5">
+        <div key="games" className="relative min-h-[228px] min-w-0 md:-mx-5 md:min-h-[280px]">
           <HorizontalScroll railRef={rail} label="فهرست بازی‌ها؛ برای دیدن موارد بیشتر افقی پیمایش کنید" className="games-scroll flex w-full min-w-0 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
-            {games.map((game, index) => <GameCard priority={index < 4} key={game._id} game={game} compact />)}
+            {games.map(game => <GameCard key={game._id} game={game} compact />)}
           </HorizontalScroll>
           <Link href="/games" onClick={advance}
             aria-label="بازی‌های بعدی یا نمایش همه در انتهای ردیف"
