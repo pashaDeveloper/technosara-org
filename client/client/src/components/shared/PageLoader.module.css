@@ -6,8 +6,7 @@
   place-items: center;
 }
 .panel {
-  position: relative;
-  overflow: hidden;
+  composes: shine from "./Shine.module.css";
   display: grid;
   justify-items: center;
   gap: 14px;
@@ -15,20 +14,6 @@
   border-radius: 16px;
   background: linear-gradient(145deg, #fff 30%, #f4f5f7 70%, #fff);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 90%), inset 0 2px 6px white, 0 12px 36px rgb(78 47 28 / 14%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .panel::after {
-    content: "";
-    position: absolute;
-    inset: -20% 0;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent 26%, #ffffff38 43%, #ffffffa6 50%, #ffffff26 56%, transparent 74%);
-    animation: shine 2.8s ease-in-out infinite;
-  }
-}
-@keyframes shine {
-  0% { transform: translateX(-120%) skewX(-22deg); }
-  48%, 100% { transform: translateX(120%) skewX(-22deg); }
 }
 .panel img { width: 100px; height: 100px; object-fit: contain; }
 .dots { position: relative; width: 70px; height: 14px; }

@@ -31,6 +31,7 @@ export default function Signin() {
       const result = await authenticate(verify ? { ...address, code } : address).unwrap();
       if (verify) {
         localStorage.setItem("accessToken", result.accessToken);
+        sessionStorage.setItem("openAccountPanel", "1");
         window.location.replace("/");
       } else {
         setCode("");

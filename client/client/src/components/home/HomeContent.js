@@ -10,6 +10,7 @@ import AmazingDeals from "@/components/home/AmazingDeals";
 import Trending from "@/components/home/Trending";
 import Main from "@/components/shared/layouts/Main";
 import HomeServices from "@/components/home/HomeServices";
+import HomeMenu from "./HomeMenu";
 
 export default function HomeContent({ slider, services }) {
   return (
@@ -17,7 +18,10 @@ export default function HomeContent({ slider, services }) {
       <Main>
         <main className="flex flex-col gap-y-20 w-full">
           <div className="flex flex-col gap-5 -mb-12">
-            <Banner1 initialConfig={slider} />
+            <div className="flex flex-col gap-3">
+              <HomeMenu items={services} />
+              <Banner1 initialConfig={slider} />
+            </div>
             <HomeServices initialItems={services} />
           </div>
           <AmazingDeals />

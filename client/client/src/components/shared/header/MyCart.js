@@ -18,7 +18,7 @@ import StarRating from "@/components/shared/StarRating";
 import { formatToman } from "@/libs/currency";
 import Cart from "@/components/icons/Cart";
 import React, { useEffect, useRef, useState } from "react";
-import OutsideClick from "../OutsideClick";
+import HeaderPopup from "./HeaderPopup";
 import Image from "next/image";
 import { useDispatch, useSelector } from "react-redux";
 import Trash from "@/components/icons/Trash";
@@ -30,6 +30,7 @@ import { useCreatePaymentMutation } from "@/services/payment/paymentApi";
 
 const MyCart = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const trigger = useRef(null);
   const { user } = useSelector((state) => state.auth);
   const guestCart = useSelector((state) => state.cart.cart);
   const dispatch = useDispatch();
@@ -89,6 +90,8 @@ const MyCart = () => {
     <>
       <button
         aria-label="سبد خرید"
+        ref={trigger}
+        aria-expanded={isOpen}
         className="flex h-10 w-10 aspect-square shrink-0 items-center justify-center p-2 rounded-secondary hover:bg-slate-100 transition-colors relative"
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -100,10 +103,7 @@ const MyCart = () => {
       </button>
 
       {isOpen && (
-        <OutsideClick
-          onOutsideClick={() => setIsOpen(false)}
-          className="absolute top-full end-0 w-80 h-96 overflow-y-auto bg-white border rounded p-4 flex flex-col gap-y-2.5"
-        >
+        <HeaderPopup trigger={trigger} close={() => setIsOpen(false)}>
           <div className="w-full h-full flex flex-col gap-y-8">
             {cart.length === 0 ? (
               <Rows />
@@ -182,7 +182,7 @@ const MyCart = () => {
               </div>
             )}
           </div>
-        </OutsideClick>
+        </HeaderPopup>
       )}
     </>
   );

@@ -21,10 +21,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
 
-const Sidebar = () => {
-  const pathname = usePathname();
-  const user = useSelector((state) => state.auth.user);
-
+export function accountRoutes(user) {
   let routes = [];
 
   if (user?.role === "buyer") {
@@ -167,6 +164,14 @@ const Sidebar = () => {
     ];
   }
 
+  return routes;
+}
+
+const Sidebar = () => {
+  const pathname = usePathname();
+  const user = useSelector((state) => state.auth.user);
+
+  const routes = accountRoutes(user);
   return (
     <section className="md:col-span-4 col-span-12 overflow-hidden bg-white z-50 min-w-full max-w-lg px-2 overflow-y-auto md:block hidden">
       <div className="w-full h-full flex flex-col gap-y-4">

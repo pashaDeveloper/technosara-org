@@ -1,0 +1,46 @@
+.drawer {
+  position: fixed;
+  inset: 0 0 auto auto;
+  margin: 0;
+  padding: 0;
+  width: min(90vw, 380px);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border: none;
+  color: #1e293b;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+}
+.drawer::backdrop { background: rgb(0 0 0 / 60%); }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 20px;
+  width: 100%;
+  transition: background-color .18s, color .18s;
+}
+.row:hover, .row[data-active="true"] {
+  background: #fff7ed;
+  color: #c2410c;
+}
+.mega {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 110;
+  display: flex;
+  max-height: 65vh;
+  overflow-y: auto;
+  background: white;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 10px 24px #0002, 0 100vh 0 100vh #1e293b66;
+  clip-path: inset(0 -100vw -100vh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open], .sub { animation: enter .25s ease-out; }
+  .mega, .drawer[open]::backdrop { animation: appear .18s ease-out; }
+}
+@keyframes enter { from { transform: translateX(100%); } }
+@keyframes appear { from { opacity: 0; } }

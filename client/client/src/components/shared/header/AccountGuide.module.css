@@ -1,0 +1,43 @@
+.guide {
+  @apply grid h-full min-h-0 gap-y-4;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.guide svg { @apply h-5 w-5 shrink-0; }
+.tabs, .tools { @apply grid gap-x-2; }
+.tabs { @apply -mx-4 -mt-4 grid-cols-5 bg-gray-100 px-4 py-2; }
+.tools { @apply grid-cols-5; }
+.tools > * { @apply aspect-square w-full bg-gray-100; }
+.tabs button { @apply h-10; }
+.tabs button, .tools > * { @apply relative grid place-items-center rounded p-2; }
+.row, .notice {
+  @apply rounded border border-transparent p-2 transition-all hover:border-gray-400;
+}
+.tabs button::after {
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(50px, 100%);
+  bottom: -11px;
+  height: 6px;
+  border-radius: 999px;
+  background: #9ca3af;
+}
+.tabs [aria-pressed=true]::after { opacity: 1; }
+@media (hover: hover) {
+  .tabs button:hover::after { opacity: 1; }
+}
+.guide .tabs button:first-child { @apply border-0 bg-transparent p-0; }
+.content { @apply overflow-y-auto overscroll-contain; scrollbar-width: none; }
+.content h2 { @apply mb-2 px-2 text-base; }
+.row {
+  @apply flex w-full items-center gap-x-2 text-right text-sm;
+}
+.row svg:last-child { @apply mr-auto h-4 w-4; }
+.notice { @apply break-words text-xs; }
+.guide p { @apply p-2 text-xs leading-6; }
+.guide :is(input,textarea) {
+  @apply mb-2 block w-full resize-none rounded border bg-white p-2 text-sm focus:border-gray-400;
+}

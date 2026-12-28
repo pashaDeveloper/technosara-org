@@ -26,8 +26,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CategoryCard from "../skeletonLoading/CategoryCard";
 import { toast } from "react-hot-toast";
-import { useGetBrandsQuery } from "@/services/brand/brandApi";
-import { useGetStoresQuery } from "@/services/store/storeApi";
 
 const Categories = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -44,19 +42,6 @@ const Categories = () => {
     () => categoriesData?.data || [],
     [categoriesData]
   );
-  const {
-    isLoading: brandsLoading,
-    error: brandsError,
-    data: brandsData,
-  } = useGetBrandsQuery();
-  const brands = useMemo(() => brandsData?.data || [], [brandsData]);
-  const {
-    isLoading: storesLoading,
-    data: storesData,
-    error: storesError,
-  } = useGetStoresQuery();
-  const stores = useMemo(() => storesData?.data || [], [storesData]);
-
   const router = useRouter();
 
   useEffect(() => {
@@ -65,24 +50,12 @@ const Categories = () => {
         id: "categoriesData",
       });
     }
-
-    if (brandsError) {
-      toast.error(brandsError?.data?.description, {
-        id: "brandsData",
-      });
-    }
-
-    if (storesError) {
-      toast.error(storesError?.data?.description, {
-        id: "storesData",
-      });
-    }
-  }, [categoriesError, brandsError, storesError]);
+  }, [categoriesError]);
 
   return (
     <>
       <button
-        aria-label="دسته‌بندی‌ها، برندها، فروشگاه‌ها و بازی‌ها"
+        aria-label="دسته‌بندی‌ها و بازی‌ها"
         className="border px-2.5 py-1.5 rounded flex flex-row items-center gap-x-0.5 hover:border-gray-400 transition-colors"
         onClick={() => { setTab("games"); setIsOpen(!isOpen); }}
       >
@@ -114,25 +87,6 @@ const Categories = () => {
               >
                 دسته‌بندی‌ها
               </button>
-              <button
-                type="button"
-                className={`text-xs px-2 py-1 border rounded ${
-                  tab === "brands" ? "!bg-black !text-white" : ""
-                }`}
-                onClick={() => setTab("brands")}
-              >
-                برندها
-              </button>
-              <button
-                type="button"
-                className={`text-xs px-2 py-1 border rounded ${
-                  tab === "stores" ? "!bg-black !text-white" : ""
-                }`}
-                onClick={() => setTab("stores")}
-              >
-                فروشگاه‌ها
-              </button>
-
             </div>
 
             <div className="h-full overflow-y-auto scrollbar-hide">
@@ -188,90 +142,6 @@ const Categories = () => {
                             </p>
                             <span className="text-[10px] bg-purple-300/50 text-purple-500 border border-purple-500 px-1.5 rounded">
                               محصولات: {category?.products?.length}
-                            </span>
-                          </article>
-                        </div>
-                      ))}
-                    </>
-                  )}
-
-                </>
-              )}
-              {tab === "brands" && (
-                <>
-                  {brandsLoading || !brands?.length ? (
-                    <div className="flex flex-col gap-y-4">
-                      {[1, 2, 3, 4, 5, 6].map((_, index) => (
-                        <CategoryCard key={index} />
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                      {brands.map((brand) => (
-                        <div
-                          key={brand?._id}
-                          className="w-full flex flex-row items-start gap-x-2 p-2 border border-transparent hover:border-gray-400 rounded cursor-pointer"
-                          onClick={() => {
-                            router.push("/products?brand=" + brand?._id);
-                            setIsOpen(false);
-                          }}
-                        >
-                          <Image
-                            src={brand?.logo?.url}
-                            alt={brand?.title}
-                            width={64}
-                            height={40}
-                            className="h-10 w-16 shrink-0 rounded bg-white p-1 object-contain"
-                          />
-                          <article className="whitespace-normal">
-                            <h2 className="text-sm">{brand?.title}</h2>
-                            <p className="text-xs line-clamp-2">
-                              {brand?.description}
-                            </p>
-                            <span className="text-[10px] bg-purple-300/50 text-purple-500 border border-purple-500 px-1.5 rounded">
-                              محصولات: {brand?.products?.length}
-                            </span>
-                          </article>
-                        </div>
-                      ))}
-                    </>
-                  )}
-
-                </>
-              )}
-              {tab === "stores" && (
-                <>
-                  {storesLoading || !stores?.length ? (
-                    <div className="flex flex-col gap-y-4">
-                      {[1, 2, 3, 4, 5, 6].map((_, index) => (
-                        <CategoryCard key={index} />
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                      {stores.map((store) => (
-                        <div
-                          key={store?._id}
-                          className="w-full flex flex-row items-start gap-x-2 p-2 border border-transparent hover:border-gray-400 rounded cursor-pointer"
-                          onClick={() => {
-                            router.push("/products?store=" + store?._id);
-                            setIsOpen(false);
-                          }}
-                        >
-                          <Image
-                            src={store?.thumbnail?.url}
-                            alt={store?.thumbnail?.public_id}
-                            width={40}
-                            height={40}
-                            className="h-[40px] w-[40px] object-cover rounded"
-                          />
-                          <article className="whitespace-normal">
-                            <h2 className="text-sm">{store?.title}</h2>
-                            <p className="text-xs line-clamp-2">
-                              {store?.description}
-                            </p>
-                            <span className="text-[10px] bg-purple-300/50 text-purple-500 border border-purple-500 px-1.5 rounded">
-                              محصولات: {store?.products?.length}
                             </span>
                           </article>
                         </div>

@@ -21,7 +21,7 @@ const OutsideClick = ({ onOutsideClick, children, className }) => {
   const handleOutsideClick = useCallback(
     (event) => {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
-        onOutsideClick();
+        onOutsideClick(event);
       }
     },
     [onOutsideClick]
