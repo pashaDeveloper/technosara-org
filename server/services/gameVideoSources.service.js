@@ -6,8 +6,8 @@ const { productUrl, selectTitle, suggestTitles } = require('./storeDescriptions.
 const videoKey = require('../utils/gameVideoKey');
 const { steamStreamUrl } = require('./steamVideoDownload.service');
 const compactTitle = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const videoKind = label => /\bgame[ _-]?play\b|\bwalkthrough\b/i.test(label) ? 'gameplay'
-  : /\btrailer\b|\bteaser\b/i.test(label) ? 'trailer' : null;
+const videoKind = label => /\bgame[ _-]?play\b|\bwalkthrough\b|\bplaythrough\b|\bgameplay(?:reveal|trailer|demo|footage)\b/i.test(label) ? 'gameplay'
+  : /\btrailer\b|\bteaser\b|\b(?:launch|reveal|cinematic|announce(?:ment)?)\b/i.test(label) ? 'trailer' : null;
 const publisherVideos = new Map([
   ['farcry6', [
     { id: 'SvdjtwJNrOo', title: 'Far Cry 6 Worldwide Gameplay Reveal', provider: 'Ubisoft', kind: 'gameplay' },
@@ -32,7 +32,7 @@ function candidate(value, title, provider, kind, cover) {
     direct: /\.(mp4|m4v|webm|ogg|ogv|mov)$/i.test(url.pathname) };
 }
 
-async function read({ kind, title, gamebrain_id, selected_store, store_urls = [], exclude_urls = [] }) {
+async function read({ kind, uploadOnly = false, title, gamebrain_id, selected_store, store_urls = [], exclude_urls = [] }) {
   if (!['gameplay', 'trailer'].includes(kind) || typeof title !== 'string' || !title.trim() || title.length > 200 ||
       !Array.isArray(store_urls) || store_urls.length > 100 || !Array.isArray(exclude_urls) || exclude_urls.length > 250) {
     throw Object.assign(new Error('Invalid video lookup'), { status: 400 });
@@ -45,6 +45,9 @@ async function read({ kind, title, gamebrain_id, selected_store, store_urls = []
     productUrl(selected_store, store_urls[0]);
   }
 
+  const finish = videos => uniqueVideos(videos.filter(video =>
+    !uploadOnly || video.direct || video.steamStream), kind, exclude_urls);
+
   const source = async () => {
     if (!/^\d{1,15}$/.test(String(gamebrain_id))) return [];
     const data = await gamebrain.details(String(gamebrain_id));
@@ -54,7 +57,7 @@ async function read({ kind, title, gamebrain_id, selected_store, store_urls = []
       candidate(data.trailer, null, 'GameBrain', 'trailer'),
       ...rows.flatMap(row => {
         const label = [row?.type, row?.title, row?.name].filter(Boolean).join(' ');
-        const type = videoKind(label);
+        const type = videoKind(label) || videoKind(String(row?.url || row).split('?')[0].replace(/_/g, ' '));
         return type ? [candidate(row, row.title || row.name, 'GameBrain', type)] : [];
       }),
       candidate(data.micro_trailer, 'Micro trailer', 'GameBrain', 'trailer'),
@@ -74,7 +77,7 @@ async function read({ kind, title, gamebrain_id, selected_store, store_urls = []
     if (product.type !== 'game') return [];
     return (product.movies || []).map(row => candidate(
       row.mp4?.max || row.mp4?.['480'] || row.webm?.max || row.webm?.['480'] || row.hls_h264 || row.dash_h264,
-      row.name, 'Steam', videoKind(row.name) || 'trailer', row.thumbnail,
+      row.name, 'Steam', videoKind(row.name) || 'trailer', row.thumbnail || product.screenshots?.[0]?.path_full,
     )).filter(Boolean);
   };
 
@@ -88,7 +91,7 @@ async function read({ kind, title, gamebrain_id, selected_store, store_urls = []
     const { videos } = await readStoreMedia({ provider, url, media: 'video' });
     return videos.flatMap(row => {
       const label = [row.role, row.title].filter(Boolean).join(' ');
-      const category = videoKind(label);
+      const category = videoKind(label) || videoKind(String(row.url).split('?')[0].replace(/_/g, ' '));
       return category ? [candidate(row.url, row.title, provider === 'sony' ? 'PlayStation' : 'Xbox', category, row.thumbnail)].filter(Boolean) : [];
     });
   };
@@ -122,13 +125,13 @@ async function read({ kind, title, gamebrain_id, selected_store, store_urls = []
   if (selected_store) {
     const videos = selected_store === 'steam' ? await storefront()
       : await consoleVideos({ provider: selected_store, url: store_urls[0] });
-    return uniqueVideos(videos, kind, exclude_urls);
+    return finish(videos);
   }
-  const results = await Promise.allSettled([...stores.map(consoleVideos), discoverConsoles(), source(), storefront(), youtube()]);
+  const results = await Promise.allSettled([...stores.map(consoleVideos), discoverConsoles(), source(), storefront(), uploadOnly ? [] : youtube()]);
   const official = (publisherVideos.get(compactTitle(title)) || []).map(row =>
     candidate(`https://www.youtube.com/watch?v=${row.id}`, row.title, row.provider, row.kind));
   const videos = [...official, ...results.flatMap(result => result.status === 'fulfilled' ? result.value : [])];
-  return uniqueVideos(videos, kind, exclude_urls);
+  return finish(videos);
 }
 
 function uniqueVideos(videos, kind, exclude_urls) {

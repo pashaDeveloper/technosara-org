@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Spinner from "../shared/Spinner";
 import Link from "next/link";
 import { FiArrowRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Container from "../shared/Container";
@@ -27,6 +29,8 @@ function SlideImage({ image, active, priority, onPreview, onReady }) {
 }
 
 export default function Banner1({ initialConfig = null }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [config, setConfig] = useState(initialConfig);
   const [hasPreview, setHasPreview] = useState(false);
   const [ready, setReady] = useState(false);
@@ -53,13 +57,13 @@ export default function Banner1({ initialConfig = null }) {
   }, [initialConfig]);
 
   useEffect(() => {
-    if (!ready || !seconds || count < 2 || reducedMotion || hover || focus) return;
+    if (!ready || !seconds || count < 2 || reducedMotion || hover || focus || pending) return;
     const timer = setTimeout(() => {
       setDirection(1);
       setIndex((index + 1) % count);
     }, seconds * 1000);
     return () => clearTimeout(timer);
-  }, [ready, count, seconds, index, reducedMotion, hover, focus]);
+  }, [ready, count, seconds, index, reducedMotion, hover, focus, pending]);
 
   if (!config) return <Container><div className={css.skeleton} aria-busy="true" /></Container>;
   if (!slide) return null;
@@ -98,9 +102,14 @@ export default function Banner1({ initialConfig = null }) {
             </article>
           ))}
         </div>
-        <Link className={css.cta} href={slide.link}
+        <Link className={css.cta} href={slide.link} aria-busy={pending}
+          onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (!pending) startTransition(() => router.push(slide.link));
+          }}
           aria-label={[slide.button, slide.title].filter(Boolean).join(" – ")}>
-          <FiArrowRight size={24} aria-hidden="true" />
+          {pending ? <Spinner aria-hidden="true" /> : <FiArrowRight size={24} aria-hidden="true" />}
         </Link>
         {count > 1 && <>
           <button className={css.prev} aria-label="اسلاید قبلی" onClick={() => move(-1)}><FiChevronRight /></button>

@@ -127,15 +127,15 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
     setError('');
     try {
       const response = await fetchSources({
-        kind, title: item?.title || title,
+        kind, uploadOnly: true, title: item?.title || title,
         gamebrain_id: item ? undefined : gamebrainId,
         selected_store: item?.provider,
         exclude_urls: otherSaved,
         store_urls: item ? [item.url] : [...new Set([...storeUrls(stores), ...storeUrls(offers)])],
       }).unwrap();
       setMatches(response.data);
-      if (item && response.data.length) setSummary('تریلرهای ' + item.title + ' از ' + response.data[0].provider);
-      if (!response.data.length) setError('ویدئوی مرتبط در منابع بازی پیدا نشد.');
+      if (item && response.data.length) setSummary(label + ' ' + item.title + ' از ' + response.data[0].provider);
+      if (!response.data.length) setError('ویدئوی قابل دریافت و آپلود پیدا نشد. نام یا نسخهٔ دیگری از بازی را جست‌وجو کنید.');
     } catch (failure) {
       setError(failure.data?.description || failure.data?.message || 'دریافت ویدئو از منبع ناموفق بود.');
     }
@@ -156,7 +156,7 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         setProgress({ current: index + 1, total: videos.length });
         try {
           const uploaded = await importGameMedia(video.url, title, kind);
-          onSelect(uploaded.url, video.key, pendingThumbnails[video.key]?.url || video.thumbnail || uploaded.blur?.url, video.savedUrl, pendingThumbnails[video.key]?.original);
+          onSelect(uploaded.url, video.key, pendingThumbnails[video.key]?.url || uploaded.blur?.url || video.thumbnail, video.savedUrl, pendingThumbnails[video.key]?.original);
           setPendingThumbnails(previous => {
             const next = { ...previous };
             delete next[video.key];
@@ -211,9 +211,9 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         disabled={disabled || isLoading || Boolean(progress) || !uploadable.length} onClick={() => upload(uploadable)} />
       <SendButton type="button" icon={FiDownload} label={isLoading ? 'در حال دریافت…' : `دریافت ${label}`}
         disabled={disabled || isLoading || Boolean(importing) || !title?.trim()} onClick={() => search()} />
-      {kind === 'trailer' && <StoreTitleSearch includeSteam query={title} fetchGame={fetchTitles}
-        label="جست‌وجوی بازی برای دریافت تریلر" disabled={disabled || isLoading || Boolean(importing)}
-        onApply={search} />}
+      <StoreTitleSearch includeSteam query={title} fetchGame={fetchTitles}
+        label={'جست‌وجوی بازی برای دریافت ' + label} disabled={disabled || isLoading || Boolean(importing)}
+        onApply={search} />
   </div>;
 
   return <section className="min-w-0 space-y-4">
@@ -228,7 +228,7 @@ export default function GameVideoSource({ kind, title, gamebrainId, stores, offe
         const added = saved.includes(savedUrl);
         const uploaded = added && isStoredMedia(savedUrl);
         const failure = !uploaded && uploadErrors[video.key];
-        const thumbnail = pendingThumbnails[video.key]?.url || video.thumbnail;
+        const thumbnail = pendingThumbnails[video.key]?.url || video.thumbnail || thumbnailImages[0];
         const eligible = canUpload(video);
         return <article key={video.url} className={cardClass}>
           <h3 dir="auto" title={video.title || video.provider} className="truncate text-sm font-medium">{video.title || video.provider}</h3>

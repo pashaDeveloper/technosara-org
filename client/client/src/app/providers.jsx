@@ -19,6 +19,9 @@ import { Provider } from "react-redux";
 import { store } from "./store";
 import { useEffect } from "react";
 
+// Later boundaries may hydrate after an earlier product query updates the store.
+const initialState = store.getState();
+
 const Providers = ({ children }) => {
   useEffect(() => {
     for (const element of document.querySelectorAll('[style*="cursor"]')) {
@@ -27,7 +30,7 @@ const Providers = ({ children }) => {
   }, []);
 
   return (
-    <Provider store={store}>
+    <Provider store={store} serverState={initialState}>
       {children}
     </Provider>
   );

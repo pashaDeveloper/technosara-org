@@ -1,0 +1,61 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+}
+.panel {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff 30%, #f4f5f7 70%, #fff);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 90%), inset 0 2px 6px white, 0 12px 36px rgb(78 47 28 / 14%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel::after {
+    content: "";
+    position: absolute;
+    inset: -20% 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 26%, #ffffff38 43%, #ffffffa6 50%, #ffffff26 56%, transparent 74%);
+    animation: shine 2.8s ease-in-out infinite;
+  }
+}
+@keyframes shine {
+  0% { transform: translateX(-120%) skewX(-22deg); }
+  48%, 100% { transform: translateX(120%) skewX(-22deg); }
+}
+.panel img { width: 100px; height: 100px; object-fit: contain; }
+.dots { position: relative; width: 70px; height: 14px; }
+.dots span {
+  position: absolute;
+  left: 28px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ea580c;
+  animation: depth 2200ms linear infinite;
+}
+.dots span:nth-child(2) { animation-delay: -550ms; }
+.dots span:nth-child(3) { animation-delay: -1100ms; }
+.dots span:last-child { animation-delay: -1650ms; }
+@keyframes depth {
+  0% { transform: translateX(-34px) scale(0); opacity: 0; }
+  25% { transform: translateX(-25px) scale(.48); opacity: .48; }
+  40% { transform: translateX(-11px) scale(.94); opacity: .92; }
+  50% { transform: translateX(0) scale(1.18); opacity: 1; }
+  60% { transform: translateX(11px) scale(.94); opacity: .92; }
+  75% { transform: translateX(25px) scale(.48); opacity: .48; }
+  100% { transform: translateX(34px) scale(0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots span { animation: none; }
+  .dots span:first-child { display: none; }
+  .dots span:nth-child(2) { transform: translateX(-25px) scale(.5); }
+  .dots span:last-child { transform: translateX(25px) scale(.5); }
+}

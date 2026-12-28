@@ -149,7 +149,8 @@
 .next { left: 0; }
 .prev::before { transform: scaleX(-1); }
 @media (prefers-reduced-motion: no-preference) {
-  .prev svg, .next svg { transition: transform 220ms ease-in-out; }
+  .cta[aria-busy="false"] svg, .prev svg, .next svg { transition: transform 220ms ease-in-out; }
+  .cta[aria-busy="false"]:is(:hover, :focus-visible) svg,
   .prev:is(:hover, :focus-visible) svg { transform: translateX(4px); }
   .next:is(:hover, :focus-visible) svg { transform: translateX(-4px); }
 }

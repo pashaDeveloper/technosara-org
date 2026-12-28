@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import styles from "./PageLoader.module.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState, useTransition } from "react";
@@ -15,30 +17,30 @@ export function CardProgress() {
   return null;
 }
 
-function ProgressBar({ loading }) {
-  const [progress, setProgress] = useState(0);
+function PageLoader({ loading }) {
+  const [visible, setVisible] = useState(true);
+
   useEffect(() => {
     if (loading) {
-      setProgress(value => value && value < 100 ? value : 10);
-      const timer = setInterval(() => {
-        setProgress(value => Math.min(95, value + Math.ceil((95 - value) * 0.13)));
-      }, 220);
-      return () => clearInterval(timer);
+      setVisible(true);
+      return;
     }
-    // Allow the route and its data request to hand off without restarting the bar.
-    let hide;
-    const finish = setTimeout(() => {
-      setProgress(value => value ? 100 : 0);
-      hide = setTimeout(() => setProgress(0), 280);
-    }, 80);
-    return () => { clearTimeout(finish); clearTimeout(hide); };
+    // Keep the overlay mounted between navigation and the page's data request.
+    const timer = setTimeout(() => {
+      setVisible(false);
+    }, 100);
+    return () => clearTimeout(timer);
   }, [loading]);
 
-  if (!progress) return null;
+  if (!visible && !loading) return null;
   return (
-    <div role="progressbar" aria-label="در حال بارگذاری صفحه" className="pointer-events-none fixed inset-x-0 top-0 z-[9999] h-[3px] overflow-hidden bg-pink-100">
-      <div className="h-full w-full origin-left bg-pink-600 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-linear"
-        style={{ transform: `scaleX(${progress / 100})` }} />
+    <div className={styles.overlay} role="status">
+      <div className={styles.panel}>
+        <Image src="/logo_2.png" width={100} height={100} priority unoptimized alt="تکنوسرا" />
+        <div className={styles.dots} aria-hidden="true"><span /><span /><span /><span /></div>
+        <span className="sr-only">در حال بارگذاری صفحه</span>
+      </div>
+      <noscript><style>{`.${styles.overlay} { display: none }`}</style></noscript>
     </div>
   );
 }
@@ -59,7 +61,7 @@ export function CardNavigation({ children }) {
 
   return (
     <Navigation.Provider value={{ navigate, active: pending ? selected : null, setLoaders }}>
-      <ProgressBar loading={pending || loaders > 0} />
+      <PageLoader loading={pending || loaders > 0} />
       {children}
     </Navigation.Provider>
   );
