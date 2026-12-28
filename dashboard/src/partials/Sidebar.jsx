@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { FiMessageSquare } from "react-icons/fi";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import SidebarItem from "./SidebarItem";
@@ -98,6 +99,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
     { title: "شرکت‌ها", icon: Country, path: "/companies" },
     { title: "اشخاص", icon: User, path: "/people" },
     { title: "نشست‌ها", icon: User, path: "/sessions" },
+    { title: "پیام‌های کاربران", icon: FiMessageSquare, path: "/support-messages" },
     {
       title: "دسته‌بندی و فیلترها",
       icon: Category,

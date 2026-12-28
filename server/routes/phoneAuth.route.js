@@ -27,7 +27,7 @@ function allowed(key, max, duration) {
   return ++item.count <= max;
 }
 
-router.post(['/send-code', '/verify-code'], (req, res, next) => {
+function address(req, res, next) {
   const { phone, email } = req.body || {};
   if (typeof phone === 'string' && email === undefined && /^09[0-9]{9}$/.test(phone)) {
     req.address = { phone };
@@ -39,9 +39,11 @@ router.post(['/send-code', '/verify-code'], (req, res, next) => {
     return res.status(400).json({ description: 'ایمیل یا شماره تلفن معتبر نیست.' });
   }
   next();
-});
+}
 
-router.post('/send-code', async (req, res) => {
+router.post(['/send-code', '/verify-code'], address);
+router.post('/send-code', sendCode);
+async function sendCode(req, res) {
   const { phone, email } = req.address;
   const destination = email || phone;
   const { SMTP_HOST, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
@@ -84,20 +86,87 @@ router.post('/send-code', async (req, res) => {
     }
     return res.status(502).json({ description: 'ارسال کد انجام نشد. یک دقیقه دیگر تلاش کنید.' });
   }
-  pending.set(destination, { code, attempts: 5, expires: Date.now() + 2 * minute });
-  res.json({ success: true });
+  pending.set(req.profileKey || destination, { code, attempts: 5, expires: Date.now() + 2 * minute });
+  res.json(req.profileKey ? { success: true, validForMs: 2 * minute } : { success: true });
+}
+
+const verifyUser = require('../middleware/verifyUser.middleware');
+async function profileOwner(req, res, next) {
+  try {
+    const owner = await User.findOne({ _id: req.user._id, status: 'active', isDeleted: { $ne: true } })
+      .select('phone email sessionVersion').lean();
+    if (!owner || (owner.sessionVersion || 0) !== (req.user.sessionVersion || 0))
+      return res.status(401).json({ description: 'دوباره وارد حساب شوید.' });
+    req.owner = owner;
+    if (!owner.phone || !owner.email || owner.email.endsWith('.invalid')) {
+      return address(req, res, () => {
+        if (owner.phone ? !req.address.email : !req.address.phone)
+          return res.status(400).json({ description: 'فقط اطلاعات ناقص را وارد کنید.' });
+        req.profileKey = 'profile:' + owner._id + ':' + (req.address.phone || req.address.email);
+        next();
+      });
+    }
+    next();
+  } catch (error) { next(error); }
+}
+
+router.post('/profile-code', verifyUser, profileOwner, (req, res) => {
+  if (!req.profileKey) return res.status(400).json({ description: 'اطلاعات تماس کامل است.' });
+  return sendCode(req, res);
 });
+
+async function profilePhoto(value) {
+  if (value === undefined) return {};
+  if (typeof value !== 'string') return null;
+  if (!value || /^\/avatar\/(?:male\/(?:[1-9]|[1-4]\d|50)|female\/(?:5[1-9]|[6-9]\d|100))\.png$/.test(value))
+    return { 'avatar.url': value };
+  if (value.length > 450000 || !/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(value)) return null;
+  try {
+    const image = require('sharp')(Buffer.from(value.split(',')[1], 'base64'), { limitInputPixels: 1024 * 1024 });
+    if ((await image.metadata()).format !== 'webp') return null;
+    const bytes = await image.resize(256, 256).webp({ quality: 85 }).toBuffer();
+    return { 'avatar.url': 'data:image/webp;base64,' + bytes.toString('base64') };
+  } catch { return null; }
+}
+
+router.post('/complete-profile', verifyUser, profileOwner, async (req, res, next) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!name || name.length > 100 || /^کاربر\s*تک(?:نو)?سرا$/.test(name))
+    return res.status(400).json({ description: 'نام و نام خانوادگی را وارد کنید.' });
+  const photo = await profilePhoto(req.body.avatar);
+  if (!photo) return res.status(400).json({ description: 'تصویر پروفایل معتبر نیست.' });
+  if (req.profileKey && !consumeCode(req.profileKey, req.body.code))
+    return res.status(400).json({ resend: !(pending.get(req.profileKey)?.expires > Date.now()),
+      description: 'کد تأیید اشتباه یا منقضی شده است.' });
+  try {
+    const { _id, email, phone, sessionVersion } = req.owner;
+    const result = await User.updateOne({ _id, email, phone: phone ?? null, sessionVersion: sessionVersion ?? null,
+      status: 'active', isDeleted: { $ne: true } }, { $set: { name, ...req.address, ...photo } }, { runValidators: true });
+    if (!result.matchedCount) return res.status(409).json({ description: 'اطلاعات تغییر کرده است. صفحه را تازه کنید.' });
+    res.json({ success: true });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ description: 'این مشخصات قبلاً ثبت شده است.' });
+    next(error);
+  }
+});
+
+function consumeCode(destination, code) {
+  const item = pending.get(destination);
+  if (!item || item.expires <= Date.now() || item.code !== code) {
+    if (item && --item.attempts <= 0) pending.delete(destination);
+    return false;
+  }
+  pending.delete(destination);
+  return true;
+}
 
 router.post('/verify-code', async (req, res, next) => {
   const { phone, email } = req.address;
   const destination = email || phone;
   const { code } = req.body;
-  const item = pending.get(destination);
-  if (!item || item.expires <= Date.now() || item.code !== code) {
-    if (item && --item.attempts <= 0) pending.delete(destination);
+  if (!consumeCode(destination, code)) {
     return res.status(400).json({ description: 'کد تأیید اشتباه است یا اعتبار آن تمام شده است.' });
   }
-  pending.delete(destination);
   try {
     let account = await User.findOne({ ...req.address, isDeleted: { $in: [true, false, null] } });
     if (!account) {

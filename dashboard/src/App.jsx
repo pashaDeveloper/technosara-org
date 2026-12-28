@@ -76,6 +76,7 @@ import CategoryFilterForm from "./pages/categoryFilters/CategoryFilterForm";
 import FilterDefinitions from "./pages/filterDefinitions";
 import ProductAttributes from "./pages/productAttributes";
 import Sessions from "./pages/sessions";
+import SupportInbox from "./pages/SupportInbox";
 import News from "./pages/news";
 import AddNews from "./pages/news/add";
 
@@ -136,6 +137,7 @@ function App() {
           <Route path="/companies/add" element={<AddCompany />} />
           <Route path="/companies/update/:id" element={<UpdateCompany />} />
           <Route exact path="/sessions" element={<Sessions />} />
+          <Route path="/support-messages" element={<SupportInbox />} />
           <Route exact path="/tags" element={<Tags />} />
           <Route exact path="/tags/add" element={<AddTag />} />
           <Route exact path="/tags/update/:id" element={<UpdateTag />} />

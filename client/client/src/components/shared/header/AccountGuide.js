@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { toast } from "react-hot-toast";
+import { useSendSupportMessageMutation } from "@/services/auth/authApi";
 import Link from "next/link";
 import Avatar from "./Avatar";
+import ProfileSlide from "./ProfileSlide";
+import ProfileSteps from "./ProfileSteps";
 import GameList from "@/components/icons/GameList";
 import { TbPackage, TbMessages, TbTicket, TbHome, TbBell, TbSearch,
   TbShoppingCart, TbLogout, TbChevronLeft,
@@ -31,21 +35,34 @@ function profileSummary(user) {
   const hasName = name && !/^کاربر\s*تک(?:نو)?سرا$/.test(name);
   const email = user.email?.trim();
   const realEmail = email && !email.endsWith(".invalid") ? email : "";
-  const fields = [hasName, user.phone?.trim(), realEmail];
-  const percent = Math.round(fields.filter(Boolean).length * 100 / fields.length);
+  const needsAction = !hasName || !user.phone?.trim() || !realEmail;
   const names = ["Alex", "Riley", "Max", "Blake", "Jamie", "Sky", "Logan", "Robin", "Sam", "Taylor"];
   let seed = 0;
   for (const char of String(user._id)) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
   const alias = names[seed % names.length];
-  const username = user.username?.trim().replace(/^@/, "") || alias.toLowerCase() + (100 + Math.floor(seed / names.length) % 900);
-  return { display: hasName ? name : alias, username, percent, contact: user.phone || realEmail };
+  const suffix = String.fromCharCode(65 + seed % 26) + (1000 + Math.floor(seed / 26) % 9000);
+  return { name: hasName ? name : "", display: hasName ? name : alias, username: `${alias}#${suffix}`, needsAction, contact: user.phone || realEmail };
 }
 
 export default function AccountGuide({ user, close }) {
   const profile = profileSummary(user);
-  const [page, setPage] = useState("home");
+  const [page, setPage] = useState("profile");
+  const profileOpen = page === "profile" || page === "complete";
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState({});
+  const [sendMessage, { isLoading: sending }] = useSendSupportMessageMutation();
+  async function submitMessage(event) {
+    event.preventDefault();
+    const text = drafts[page]?.trim();
+    if (!text || sending) return;
+    try {
+      await sendMessage({ kind: page, text }).unwrap();
+      setDrafts(current => ({ ...current, [page]: "" }));
+      toast.success(page === "chat" ? "پیام به مدیر ارسال شد." : "تیکت برای مدیر ثبت شد.");
+    } catch (error) {
+      toast.error(error.data?.description || "ارسال انجام نشد. دوباره تلاش کنید.");
+    }
+  }
   const { data, isLoading, isError } = useGetProductsQuery(undefined, { skip: page !== "search" });
   const routes = accountRoutes(user).flatMap(group => group.paths);
   const purchases = user.purchases || [];
@@ -68,7 +85,7 @@ export default function AccountGuide({ user, close }) {
   function control([key, label, Icon]) {
     const href = key === "games" ? "/games" : key === "store" ? "/products" : null;
     if (href) return <Link key={key} href={href} onClick={close} title={label} aria-label={label}><Icon /></Link>;
-    return <button key={key} title={label} aria-label={label} aria-pressed={key === page}
+    return <button key={key} title={label} aria-label={label} aria-pressed={key === page || (key === "profile" && profileOpen)}
       onClick={() => setPage(key)}>
       {key === "profile" ? <Avatar user={user} /> : <Icon />}
     </button>;
@@ -76,17 +93,8 @@ export default function AccountGuide({ user, close }) {
   return (
     <section className={css.guide} aria-label="پنل کاربری">
       <div className={css.tabs}>{tabs.map(control)}</div>
-      <button className="grid gap-2 text-right" onClick={() => setPage("profile")} title="نام، شماره تلفن و ایمیل">
-        <span className={page === "profile" ? "grid gap-1" : "flex items-center justify-between gap-2"}>
-          <bdi className="truncate text-sm font-bold">{page === "profile" ? title : profile.display}</bdi>
-          <span className="shrink-0 text-xs text-gray-600">تکمیل حساب {profile.percent.toLocaleString("fa-IR")}٪</span>
-        </span>
-        <span className="h-1.5 overflow-hidden rounded-full bg-gray-100">
-          <span className="block h-full rounded-full bg-orange-500" style={{ width: profile.percent + "%" }} />
-        </span>
-      </button>
-      <div key={page} className={css.content}>
-        {page !== "profile" && <h2>{title}</h2>}
+      <h2 className="truncate text-sm font-normal text-gray-400">{profileOpen ? tabs[0][1] : title}</h2>
+      <div key={profileOpen ? "profile" : page} className={css.content}>
         {page === "account" && routes.map(row)}
         {page === "home" && <>
           {shop.map(row)}
@@ -94,17 +102,35 @@ export default function AccountGuide({ user, close }) {
             row({ ...r, icon: r.path.endsWith("cart") ? TbShoppingCart : r.path.endsWith("wishlist") ? TbHeart : TbStar }))}
           {action("مدیریت حساب", TbSettings, () => setPage("profile"))}
         </>}
-        {page === "profile" && <>
-          <div dir="rtl" className="mb-3 grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3 rounded-lg border border-gray-300 p-3 text-right">
-            <Avatar user={user} size={64} />
-            <div className="flex min-w-0 flex-col gap-1 break-words">
-              <strong dir="auto" className="text-sm">{profile.display}</strong>
-              <span dir="ltr" className="text-sm text-gray-600">@{profile.username}</span>
-              <span dir="ltr" className="text-xs text-gray-500">{profile.contact}</span>
-            </div>
+        {profileOpen && <>
+          <div dir="rtl" className="mb-3 h-[102px] overflow-hidden rounded-lg border border-gray-300 px-3 py-2 text-right">
+            <ProfileSlide index={page === "complete" ? 1 : 0}>
+              {page === "complete" ? (
+                <ProfileSteps user={user} initialName={profile.name} back={() => setPage("profile")} />
+              ) : (
+                <div className="grid h-[84px] grid-cols-[56px_minmax(0,1fr)] grid-rows-[24px_56px] items-center gap-x-3 gap-y-1">
+                  <div className="col-span-2 flex items-center justify-between gap-2">
+                    <strong dir="auto" title={profile.display} className="min-w-0 truncate text-sm">
+                      {profile.display}
+                    </strong>
+                    {profile.needsAction && (
+                      <button type="button" onClick={() => setPage("complete")} className="group/action inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-orange-50 px-2 py-1 text-xs font-medium text-orange-800">
+                        نیازمند اقدام
+                        <TbChevronLeft aria-hidden="true" className="!h-3.5 !w-3.5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/action:-translate-x-1" />
+                      </button>
+                    )}
+                  </div>
+                  <Avatar user={user} size={56} />
+                  <div className="flex min-w-0 flex-col gap-1 text-xs text-gray-500">
+                    <span dir="ltr">{profile.username}</span>
+                    <span dir="ltr" className="truncate" title={profile.contact}>{profile.contact}</span>
+                  </div>
+                </div>
+              )}
+            </ProfileSlide>
           </div>
           {routes.map(row)}
-          {action("خروج از حساب", TbLogout, () => {
+          {action("خروج از حساب کاربری", TbLogout, () => {
             localStorage.removeItem("accessToken");
             window.location.replace("/");
           })}
@@ -129,9 +155,15 @@ export default function AccountGuide({ user, close }) {
           {!isLoading && !isError && !menuMatches.length && !products.length && <p>موردی پیدا نشد.</p>}
         </>}
         {(page === "chat" || page === "ticket") && <>
-          <p>ارسال {page === "chat" ? "پیام" : "تیکت"} هنوز فعال نیست. پیش‌نویس تا بستن پنل باقی می‌ماند.</p>
-          <textarea aria-label={title} rows={4} placeholder={page === "chat" ? "متن پیام…" : "موضوع و شرح درخواست…"}
-            value={drafts[page] || ""} onChange={e => setDrafts({ ...drafts, [page]: e.target.value })} />
+          <form onSubmit={submitMessage} className="mb-3">
+            <textarea required disabled={sending} maxLength={3000} aria-label={title} rows={4}
+              placeholder={page === "chat" ? "پیام شما برای مدیر…" : "موضوع و شرح درخواست…"}
+              value={drafts[page] || ""} onChange={e => setDrafts({ ...drafts, [page]: e.target.value })} />
+            <button type="submit" disabled={sending || !drafts[page]?.trim()}
+              className="w-full rounded-lg bg-black py-2 text-sm text-white disabled:opacity-40">
+              {sending ? "در حال ارسال…" : page === "chat" ? "ارسال پیام به مدیر" : "ارسال تیکت"}
+            </button>
+          </form>
           {action("مشاهده سفارش‌ها", TbPackage, () => setPage("orders"))}
           {page === "chat" ? action("تیکت‌ها", TbTicket, () => setPage("ticket")) : action("گفت‌وگو", TbMessages, () => setPage("chat"))}
         </>}

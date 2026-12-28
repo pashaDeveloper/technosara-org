@@ -26,7 +26,6 @@ import { useAddToCartMutation, useDeleteFromCartMutation } from "@/services/cart
 import { removeGuestItem, setCart } from "@/features/cart/cartSlice";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { useCreatePaymentMutation } from "@/services/payment/paymentApi";
 
 const MyCart = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -113,17 +112,17 @@ const MyCart = () => {
                   {cart.map(({ product, quantity, _id }) => (
                     <div
                       key={_id}
-                      className="flex flex-row gap-x-2 transition-all border border-transparent p-2 rounded hover:border-gray-400 group relative"
+                      dir="rtl"
+                      className="grid grid-cols-[50px_minmax(0,1fr)] gap-2 transition-all border border-transparent p-2 rounded hover:border-gray-400 group relative"
                     >
                       <Image
-                        src={product?.thumbnail?.url}
-                        alt={product?.thumbnail?.public_id}
+                        src={product?.thumbnail?.url || "/logo.webp"}
+                        alt={product?.title || ""}
                         width={50}
                         height={50}
                         className="rounded h-[50px] w-[50px] object-cover"
                       />
-                      <article className="flex min-w-0 flex-1 flex-col gap-y-2">
-                        <div className="flex flex-col gap-y-0.5">
+                      <article className="flex min-w-0 flex-col gap-y-0.5 pl-8">
                           <h2 className="text-base line-clamp-1">
                             {product?.title}
                           </h2>
@@ -131,8 +130,8 @@ const MyCart = () => {
                             {product?.summary}
                           </p>
                           <StarRating reviews={product?.reviews} />
-                        </div>
-                        <div className="flex flex-col gap-y-1">
+                      </article>
+                        <div className="col-span-2 flex min-w-0 flex-col gap-y-1 text-right">
                           <p className="flex flex-row justify-between">
                             <span className="text-xs flex flex-row gap-x-0.5 items-baseline">
 
@@ -147,23 +146,22 @@ const MyCart = () => {
                               </span>
                             </span>
                           </p>
-                          <div className="flex flex-row gap-x-1">
-                            <span className="whitespace-nowrap text-[10px] bg-purple-300/50 text-purple-500 border border-purple-500 px-1.5 rounded">
+                          <div className="flex flex-wrap justify-start gap-1">
+                            <span className="max-w-full break-words empty:hidden text-[10px] bg-purple-300/50 text-purple-500 border border-purple-500 px-1.5 rounded">
                               {product?.store?.title}
                             </span>
-                            <span className="whitespace-nowrap text-[10px] bg-indigo-300/50 text-indigo-500 border border-indigo-500 px-1.5 rounded">
+                            <span className="max-w-full break-words empty:hidden text-[10px] bg-indigo-300/50 text-indigo-500 border border-indigo-500 px-1.5 rounded">
                               {product?.brand?.title}
                             </span>
-                            <span className="whitespace-nowrap text-[10px] bg-blue-300/50 text-blue-500 border border-blue-500 px-1.5 rounded">
+                            <span className="max-w-full break-words empty:hidden text-[10px] bg-blue-300/50 text-blue-500 border border-blue-500 px-1.5 rounded">
                               {product?.category?.title}
                             </span>
                           </div>
                         </div>
-                      </article>
-
                       <button
                         type="button"
-                        className="md:opacity-0 transition-opacity group-hover:opacity-100 absolute top-2 right-2 border p-1 rounded-secondary bg-red-100 text-red-900 border-red-900"
+                        aria-label={`حذف ${product.title} از سبد خرید`}
+                        className="absolute top-2 left-2 border p-1 rounded-secondary bg-red-100 text-red-900 border-red-900"
                         onClick={() => guestCart.some((item) => item._id === _id)
                           ? dispatch(removeGuestItem(_id)) : removeFromCart(_id)}
                       >
@@ -173,7 +171,14 @@ const MyCart = () => {
                   ))}
                 </div>
                 {user?._id ? (
-                  <Purchase cart={user.cart || []} disabled={guestCart.length > 0} />
+                  guestCart.length || !user.cart?.length ? (
+                    <button disabled className="rounded-secondary bg-gray-200 py-2">در حال انتقال سبد خرید…</button>
+                  ) : (
+                    <Link href="/payment" onClick={() => setIsOpen(false)}
+                      className="rounded-secondary bg-black px-8 py-2 text-center text-white hover:bg-black/90">
+                      پرداخت
+                    </Link>
+                  )
                 ) : (
                   <Link href="/auth/signin" className="rounded-secondary bg-black px-4 py-2 text-center text-white">
                     ورود و ادامه خرید
@@ -187,55 +192,5 @@ const MyCart = () => {
     </>
   );
 };
-
-function Purchase({ cart, disabled }) {
-  const [createPayment, { isLoading, data, error }] =
-    useCreatePaymentMutation();
-
-  useEffect(() => {
-    if (isLoading) {
-      toast.loading("در حال آماده‌سازی پرداخت…", { id: "createPayment" });
-    }
-
-    if (data) {
-      toast.success(data?.description, { id: "createPayment" });
-      window.open(data?.url, "_blank");
-    }
-
-    if (error?.data) {
-      toast.error(error?.data?.description, { id: "createPayment" });
-    }
-  }, [isLoading, data, error]);
-
-  const result = cart.map(
-    ({
-      product: { title, thumbnail, price, summary, _id: pid },
-      quantity,
-      _id: cid,
-    }) => ({
-      name: title,
-      quantity,
-      price,
-      thumbnail: thumbnail?.url,
-      description: summary,
-      pid,
-      cid,
-    })
-  );
-
-  return (
-    <>
-      <button
-        type="button"
-        disabled={disabled || isLoading || cart.length === 0}
-        className="px-8 py-2 border border-black rounded-secondary bg-black hover:bg-black/90 text-white transition-colors drop-shadow flex flex-row gap-x-2 items-center justify-center"
-        onClick={() => createPayment(result)}
-      >
-        پرداخت
-      </button>
-      <p className="text-xs leading-6">مبلغ نهایی درگاه Stripe به دلار دریافت می‌شود.</p>
-    </>
-  );
-}
 
 export default MyCart;

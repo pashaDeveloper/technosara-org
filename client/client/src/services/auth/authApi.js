@@ -17,6 +17,23 @@ const { canimApi } = require("../canim");
 
 const authApi = canimApi.injectEndpoints({
   endpoints: (builder) => ({
+    sendSupportMessage: builder.mutation({
+      query: (body) => ({
+        url: "/support-messages",
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("accessToken")}` },
+        body,
+      }),
+    }),
+    profileStep: builder.mutation({
+      query: ({ sendCode, ...body }) => ({
+        url: sendCode ? "/user/profile-code" : "/user/complete-profile",
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("accessToken")}` },
+        body,
+      }),
+      invalidatesTags: (result, error, args) => result && !args.sendCode ? ["User"] : [],
+    }),
     otpAuth: builder.mutation({
       query: (body) => ({
         url: body.code ? "/user/verify-code" : "/user/send-code",
@@ -41,6 +58,8 @@ const authApi = canimApi.injectEndpoints({
 });
 
 export const {
+  useSendSupportMessageMutation,
+  useProfileStepMutation,
   useOtpAuthMutation,
   usePersistLoginQuery,
 } = authApi;

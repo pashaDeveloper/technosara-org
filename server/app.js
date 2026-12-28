@@ -71,6 +71,8 @@ app.use('/api/upload', require('./routes/upload.route'));
 app.use("/api/game-platforms", require("./routes/catalogResource.route")("game-platforms"));
 app.use("/api/store-products", require("./routes/catalogResource.route")("store-products"));
 app.use("/api/products", require("./routes/retailProduct.route"));
+app.use("/api/cart", require("./routes/cart.route"));
+app.use("/api/support-messages", require("./routes/supportMessage.route"));
 app.use("/api/game-contents", require("./routes/catalogResource.route")("game-contents"));
 app.use("/api/age-ratings", require("./routes/ageRating.route"));
 app.use("/api/media", require("./routes/media.route"));

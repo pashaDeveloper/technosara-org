@@ -10,7 +10,7 @@ router.get('/me', verifyUser, async (req, res, next) => {
     const id = req.user?._id;
     const account = typeof id === 'string' && mongoose.isObjectIdOrHexString(id)
       ? await User.findOne({ _id: id, status: 'active', isDeleted: { $ne: true } })
-        .select('name email avatar.url phone role status sessionVersion').lean()
+        .select('name email avatar.url phone role status sessionVersion cart').lean()
       : null;
     if (!account || (account.sessionVersion || 0) !== (req.user.sessionVersion || 0)) {
       return res.status(401).json({
@@ -20,6 +20,7 @@ router.get('/me', verifyUser, async (req, res, next) => {
       });
     }
     delete account.sessionVersion;
+    account.cart = await require('../services/cart.service').items(account.cart);
     res.json({ acknowledgement: true, message: 'OK', description: 'با موفقیت وارد شدید.', data: account });
   } catch (error) {
     next(error);

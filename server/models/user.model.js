@@ -5,6 +5,11 @@ const baseSchema = require('./baseSchema.model');
 const schema = new mongoose.Schema({
   ...baseSchema.obj,
   sessionVersion: { type: Number, default: 0 },
+  avatar: { url: String },
+  cart: { type: [{
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'RetailProduct', required: true },
+    quantity: { type: Number, min: 1, required: true },
+  }], select: false, default: undefined },
   accessChangedAt: Date,
   accessChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
   accessReason: String,

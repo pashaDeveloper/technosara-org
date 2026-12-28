@@ -8,6 +8,13 @@
 .tools { @apply grid-cols-5; }
 .tools > * { @apply aspect-square w-full bg-gray-100; }
 .tabs button { @apply h-10; }
+.tabs button:not(:first-child) svg {
+  @apply text-gray-500 transition-colors;
+  stroke-width: 1.4;
+}
+.tabs button:not(:first-child):is(:hover, :focus-visible, [aria-pressed=true]) svg {
+  @apply text-gray-600;
+}
 .tabs button, .tools > * { @apply relative grid place-items-center rounded p-2; }
 .row, .notice {
   @apply rounded border border-transparent p-2 transition-all hover:border-gray-400;
